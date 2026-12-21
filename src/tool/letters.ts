@@ -11,6 +11,33 @@ export type Point = [number, number];
 export type Ink = Uint8Array;
 export type SetOfLetters = Record<string, Ink>;
 export const empty = () => new Uint8Array(width * height);
+export type Bearings = Record<string, [number, number]>;
+export const defaultWordSpace = 330;
+export const units = 9;
+
+// The specimen and OpenType writer use the same rounded font units.
+export function metrics(ink: Ink, space: number, sides?: [number, number]) {
+  const { left, span } = measure(ink);
+  const [before, after] = sides ?? [space / 2, space / 2];
+  return {
+    origin: left * units - Math.round(before * units),
+    advance: Math.round((span + before + after) * units),
+  };
+}
+
+// Reject an entire move if even one pixel would be lost.
+export function transform(ink: Ink, dx: number, dy: number, flip?: "x" | "y") {
+  const out = empty();
+  for (let i = 0; i < ink.length; i++) {
+    if (!ink[i]) continue;
+    const col = i % width, row = Math.floor(i / width);
+    const x = (flip === "x" ? width - 1 - col : col) + dx;
+    const y = (flip === "y" ? height - 1 - row : row) + dy;
+    if (x < 0 || y < 0 || x >= width || y >= height) return ink;
+    out[y * width + x] = 1;
+  }
+  return out;
+}
 
 export function brush(
   ink: Ink,
@@ -130,10 +157,16 @@ export function bitmap(
   return result;
 }
 export function readProject(raw: string) {
-  const { letters, name, space, smooth } = JSON.parse(raw);
+  const { letters, name, space, smooth, wordSpace = defaultWordSpace,
+    bearings = {}, current = undefined } = JSON.parse(raw);
   if (
-    !letters ||
+    !letters || typeof letters !== "object" || Array.isArray(letters) ||
+    !bearings || typeof bearings !== "object" || Array.isArray(bearings) ||
+    !Number.isInteger(wordSpace) || wordSpace < 90 || wordSpace > 900 ||
+    (current !== undefined && (typeof current !== "string" ||
+      current.length !== 1 || !chars.join("").includes(current))) ||
     typeof name !== "string" ||
+    /[^a-zA-Z0-9 -]/.test(name) ||
     name.length > 32 ||
     !Number.isInteger(space) ||
     space < 2 ||
@@ -142,6 +175,14 @@ export function readProject(raw: string) {
   )
     throw Error();
   const out: SetOfLetters = {};
+  const sides: Bearings = {};
+  for (const [key, pair] of Object.entries(bearings)) {
+    if (key.length !== 1 || !chars.join("").includes(key) ||
+      !Array.isArray(pair) || pair.length !== 2 ||
+      !pair.every(n => typeof n === "number" && Number.isInteger(n * 2) && n >= 0 && n <= 24))
+      throw Error();
+    sides[key] = [pair[0], pair[1]];
+  }
   for (const [key, str] of Object.entries(letters)) {
     if (
       key.length !== 1 ||
@@ -158,6 +199,9 @@ export function readProject(raw: string) {
     name: name as string,
     space: space as number,
     smooth: smooth as boolean,
+    wordSpace: wordSpace as number,
+    bearings: sides,
+    current: (current ?? Array.from(chars.join("")).find(ch => out[ch]) ?? "A") as string,
     letters: out,
   };
 }

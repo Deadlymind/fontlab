@@ -1,5 +1,8 @@
 import { Font, Glyph, Path } from "opentype.js";
-import { outlines, measure, baseline, type SetOfLetters } from "./letters";
+import {
+  outlines, metrics, baseline, defaultWordSpace, units,
+  type Bearings, type SetOfLetters,
+} from "./letters";
 
 export function cleanName(raw: string) {
   return (
@@ -15,20 +18,22 @@ export function compile(
   letters: SetOfLetters,
   space: number,
   smooth: boolean,
+  bearings: Bearings = {},
+  wordSpace = defaultWordSpace,
 ) {
   const glyphs = [
     new Glyph({ name: ".notdef", advanceWidth: 600, path: new Path() }),
     new Glyph({
       name: "space",
       unicode: 32,
-      advanceWidth: 330,
+      advanceWidth: wordSpace,
       path: new Path(),
     }),
   ];
   for (const [ch, ink] of Object.entries(letters)) {
+    if (!ink.some(Boolean)) continue;
     const path = new Path(),
-      { left, span } = measure(ink);
-    if (!span) continue;
+      { origin, advance } = metrics(ink, space, bearings[ch]);
     const outline = outlines(ink, smooth);
     if (
       outline.length > 240 ||
@@ -37,8 +42,8 @@ export function compile(
       throw Error("Remove small specks in " + ch + " before exporting.");
     for (const loop of outline) {
       loop.forEach(([x, y], i) => {
-        const px = Math.round((x - left + space / 2) * 9),
-          py = Math.round((baseline - y) * 9);
+        const px = Math.round(x * units) - origin,
+          py = Math.round((baseline - y) * units);
         if (i === 0) path.moveTo(px, py);
         else path.lineTo(px, py);
       });
@@ -50,7 +55,7 @@ export function compile(
         name: "uni" + unicode.toString(16).toUpperCase().padStart(4, "0"),
         unicode,
         path,
-        advanceWidth: Math.round((span + space) * 9),
+        advanceWidth: advance,
       }),
     );
   }

@@ -1,6 +1,14 @@
 "use client";
-import { useMemo, useState, useRef, type PointerEvent } from "react";
+import { useEffect, useMemo, useState, useRef, type PointerEvent, type KeyboardEvent as ReactKeyEvent } from "react";
 import {
+  Copy,
+  ClipboardPaste,
+  FlipHorizontal,
+  FlipVertical,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   Download,
   FolderOpen,
   PenLine,
@@ -17,7 +25,7 @@ import {
 import {
   type Ink,
   type Point,
-  type SetOfLetters,
+  type Bearings,
   baseline,
   brush,
   empty,
@@ -25,7 +33,10 @@ import {
   height,
   chars,
   readProject,
-  measure,
+  metrics,
+  units,
+  transform,
+  defaultWordSpace,
   asPath,
   outlines,
   bitmap,
@@ -35,14 +46,12 @@ import { download, clamp } from "./util";
 import "./studio.css";
 
 const alphabet = chars.join("");
-type Family = {
-  name: string;
-  letters: SetOfLetters;
-  space: number;
-  smooth: boolean;
-};
+type Family = ReturnType<typeof readProject>;
+// Keep both selections so browsing between edits cannot redirect undo or redo.
+type Edit = { prior: Family; next: Family };
 function initial(): Family {
-  return { name: "Jetstream", letters: starter(), space: 10, smooth: true };
+  return { name: "Jetstream", letters: starter(), space: 10, smooth: true,
+    current: "A", bearings: {}, wordSpace: defaultWordSpace };
 }
 function Glyph({ ink, smooth }: { ink: Ink; smooth: boolean }) {
   const d = useMemo(() => asPath(outlines(ink, smooth)), [ink, smooth]);
@@ -50,50 +59,57 @@ function Glyph({ ink, smooth }: { ink: Ink; smooth: boolean }) {
 }
 function Proof({
   text,
-  letters,
-  space,
-  smooth,
+  data,
 }: {
   text: string;
-  letters: SetOfLetters;
-  space: number;
-  smooth: boolean;
+  data: Family;
 }) {
+  const { letters, space, smooth, bearings, wordSpace } = data;
   return (
-    <div role="img" className="proof" aria-label={text}>
-      {Array.from(text).map((c, i) => {
+    <div role="img" className="proof" translate="no" aria-label={text} dir="ltr">
+      {(text.match(/[^ ]+| /g) ?? []).map((word, index) =>
+        word === " " ? (
+          <span key={index} style={{ width: wordSpace * 0.66 / units }} />
+        ) : (
+          <span key={index} className="proof-word">
+          {Array.from(word).map((c, i) => {
         const key = c + "-" + i,
           ink = letters[c];
-        if (!ink) return <span key={key}>{c === " " ? " " : c}</span>;
-        const { left, span } = measure(ink);
+        if (!ink) return <span key={key}>{c}</span>;
+        const { origin, advance } = metrics(ink, space, bearings[c]);
         return (
           <svg
             key={key}
             aria-hidden="true"
-            width={(span + space) * 0.66}
+            width={advance * 0.66 / units}
             height={height * 0.66}
-            viewBox={[left - space / 2, 0, span + space, height].join(" ")}
+            viewBox={[origin / units, 0, advance / units, height].join(" ")}
           >
             <Glyph ink={ink} smooth={smooth} />
           </svg>
         );
-      })}
+          })}
+          </span>
+        )
+      )}
     </div>
   );
 }
 export default function FontLab() {
   const [data, update] = useState(initial);
-  const { name, letters, space, smooth } = data;
-  const [current, select] = useState("A"),
+  const { name, letters, space, smooth, current, bearings, wordSpace } = data;
+  const [copied, copy] = useState<Ink | null>(null),
     [tool, mode] = useState("pen"),
     [size, setSize] = useState(10),
     [grid, setGrid] = useState(true);
   const [proof, write] = useState("HELLO WORLD"),
     [msg, notify] = useState(""),
     [busy, busySet] = useState(false);
-  const [before, remember] = useState<Family[]>([]),
-    [after, redo] = useState<Family[]>([]);
-  const last = useRef<Point | null>(null),
+  const [before, remember] = useState<Edit[]>([]),
+    [after, redo] = useState<Edit[]>([]);
+  const active = useRef<{ id: number; from: Point; ink: Ink } | null>(null),
+    group = useRef(""),
+    revision = useRef(0),
     [draft, draw] = useState<Ink | null>(null);
   const [scan, show] = useState<Uint8ClampedArray | null>(null),
     [threshold, level] = useState(160),
@@ -101,45 +117,63 @@ export default function FontLab() {
   const logo = useRef<HTMLInputElement>(null),
     project = useRef<HTMLInputElement>(null);
   const glyph = letters[current],
-    pending = scan ? bitmap(scan, threshold, invert) : null;
+    sides = bearings[current] ?? [space / 2, space / 2],
+    pending = useMemo(() => scan ? bitmap(scan, threshold, invert) : null, [scan, threshold, invert]);
   const chosen = pending || draft || glyph || empty();
   const tab = chars.findIndex((s) => s.includes(current));
   const [cursor, aim] = useState<Point | null>(null);
-  function change(family: Family) {
-    remember((b) => [...b.slice(-29), data]);
+  function change(family: Family, field = "") {
+    if (!field || group.current !== field)
+      remember((b) => [...b.slice(-59), { prior: data, next: family }]);
+    else
+      remember((b) => [...b.slice(0, -1), { prior: b.at(-1)?.prior ?? data, next: family }]);
+    group.current = field;
+    revision.current++;
     redo([]);
     update(family);
     notify("");
   }
-  function take(ch: string) {
-    select(ch);
+  function resetTools() {
+    revision.current++;
+    group.current = "";
     show(null);
     draw(null);
-    last.current = null;
+    active.current = null;
+    if (!document.activeElement?.matches(".fontlab .drawing")) aim(null);
     notify("");
   }
+  function take(ch: string) {
+    resetTools();
+    update({ ...data, current: ch });
+  }
+  function navigate(by: number) {
+    take(alphabet[(alphabet.indexOf(current) + by + alphabet.length) % alphabet.length]);
+  }
   function setGlyph(ink: Ink) {
+    resetTools();
+    if (ink.every((v, i) => v === (glyph?.[i] ?? 0))) return;
     const out = { ...letters };
     if (ink.some(Boolean)) out[current] = ink;
     else delete out[current];
     change({ ...data, letters: out });
-    show(null);
   }
   function undo() {
-    const prior = before.at(-1);
-    if (!prior) return;
+    resetTools();
+    if (scan || draft) return;
+    const edit = before.at(-1);
+    if (!edit) return;
     remember(before.slice(0, -1));
-    redo((a) => [...a, data]);
-    update(prior);
-    show(null);
+    redo((a) => [...a, edit]);
+    update(edit.prior);
   }
   function forward() {
-    const next = after.at(-1);
-    if (!next) return;
+    resetTools();
+    if (scan || draft) return;
+    const edit = after.at(-1);
+    if (!edit) return;
     redo(after.slice(0, -1));
-    remember((a) => [...a, data]);
-    update(next);
-    show(null);
+    remember((a) => [...a, edit]);
+    update(edit.next);
   }
   function getPoint(e: PointerEvent<SVGSVGElement>): Point {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -149,17 +183,19 @@ export default function FontLab() {
     ];
   }
   function stroke(e: PointerEvent<SVGSVGElement>) {
+    const pen = active.current;
+    if (!e.isPrimary || (pen && e.pointerId !== pen.id)) return;
     const p = getPoint(e);
     aim(p);
-    if (!last.current || scan) return;
-    const ink = (draft || glyph || empty()).slice();
-    brush(ink, last.current, p, size, tool === "erase");
-    last.current = p;
-    draw(ink);
+    if (!pen || scan) return;
+    brush(pen.ink, pen.from, p, size, tool === "erase");
+    pen.from = p;
+    draw(pen.ink.slice());
   }
   async function importImage(file: File) {
+    const ticket = ++revision.current;
     try {
-      if (file.size > 12000000) throw Error();
+      if (file.size > 12000000 || !/^image\/(png|jpeg|webp)$/.test(file.type)) throw Error();
       const img = await createImageBitmap(file);
       const c = document.createElement("canvas");
       c.width = width;
@@ -168,22 +204,28 @@ export default function FontLab() {
         scale = Math.min((width - 8) / img.width, 80 / img.height);
       const w = img.width * scale,
         h = img.height * scale;
-      ctx.drawImage(img, (width - w) / 2, baseline - h, w, h);
-      img.close();
+      try {
+        if (ticket !== revision.current) return;
+        ctx.drawImage(img, (width - w) / 2, baseline - h, w, h);
+      } finally {
+        img.close();
+      }
       show(ctx.getImageData(0, 0, width, height).data);
       notify("");
     } catch {
-      notify("Choose a legible PNG, JPG or WebP under 12 MB.");
+      if (ticket === revision.current) notify("Choose a legible PNG, JPG or WebP under 12 MB.");
     }
   }
   async function open(file: File) {
+    const ticket = ++revision.current;
     try {
       if (file.size > 1700000) throw Error();
       const next = readProject(await file.text());
+      if (ticket !== revision.current) return;
+      resetTools();
       change(next);
-      take(Object.keys(next.letters)[0] || "A");
     } catch {
-      notify("Choose a FontLab project saved as JSON.");
+      if (ticket === revision.current) notify("Choose a FontLab project saved as JSON.");
     }
   }
   function save() {
@@ -196,7 +238,7 @@ export default function FontLab() {
     busySet(true);
     try {
       const { compile, cleanName } = await import("./opentype");
-      const binary = compile(name, letters, space, smooth);
+      const binary = compile(name, letters, space, smooth, bearings, wordSpace);
       const face = new FontFace("FontLabProof", binary);
       await face.load();
       download(
@@ -218,8 +260,57 @@ export default function FontLab() {
       busySet(false);
     }
   }
+  function adjustSide(index: number, value: number) {
+    const pair: [number, number] = [sides[0], sides[1]];
+    pair[index] = value;
+    change({ ...data, bearings: { ...bearings, [current]: pair } }, "side" + index);
+  }
+  function shortcut(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.isComposing) return;
+    const target = e.target;
+    if (!(target instanceof HTMLElement) ||
+      (target !== document.body && !target.closest(".fontlab")) ||
+      target.isContentEditable) return;
+    const key = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && key === "s") {
+      e.preventDefault();
+      if (!draft && !scan) save();
+      return;
+    }
+    if (target instanceof HTMLInputElement && target.type === "text") return;
+    if (e.ctrlKey || e.metaKey) {
+      if (key === "z" && !e.shiftKey) undo();
+      else if (key === "y" || key === "z") forward();
+      else return;
+    } else if (key === "escape") resetTools();
+    else if (scan || draft || e.altKey || target instanceof HTMLInputElement) return;
+    else if (key === "arrowleft" || key === "arrowright") navigate(key === "arrowleft" ? -1 : 1);
+    else if (e.key.length === 1 && alphabet.includes(e.key)) take(e.key);
+    else return;
+    e.preventDefault();
+  }
+  useEffect(() => {
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
+  function stamp(e: ReactKeyEvent<HTMLDivElement>) {
+    if (scan || draft || e.altKey || e.ctrlKey || e.metaKey) return;
+    const [x, y] = cursor ?? [width / 2, height / 2];
+    const n = e.shiftKey ? 8 : 1;
+    if (e.key === "ArrowUp") aim([x, Math.max(0, y - n)]);
+    else if (e.key === "ArrowDown") aim([x, Math.min(height, y + n)]);
+    else if (e.key === "ArrowLeft") aim([Math.max(0, x - n), y]);
+    else if (e.key === "ArrowRight") aim([Math.min(width, x + n), y]);
+    else if (e.key === " " || e.key === "Enter") {
+      const ink = glyph?.slice() ?? empty();
+      brush(ink, [x, y], [x, y], size, tool === "erase");
+      setGlyph(ink);
+      aim([x, y]);
+    } else return;
+    e.preventDefault();
+  }
   return (
-    <section className="fontlab">
+    <section className="fontlab" onBlur={() => { group.current = ""; }}>
       <div className="intro">
         <div>
           <h1>Typeface editor</h1>
@@ -244,14 +335,14 @@ export default function FontLab() {
               e.target.value = "";
             }}
           />
-          <button type="button" className="btn" onClick={save}>
+          <button type="button" className="btn" disabled={!!scan || !!draft} onClick={save}>
             <Save />
             Save project
           </button>
           <button
             type="button"
             className="btn primary"
-            disabled={busy || !Object.keys(letters).length || !!scan}
+            disabled={busy || !Object.keys(letters).length || !!scan || !!draft}
             onClick={generate}
           >
             <Download />
@@ -303,7 +394,8 @@ export default function FontLab() {
                   type="button"
                   className="tool"
                   aria-label="Undo"
-                  disabled={!before.length}
+                  title="Undo (Ctrl+Z)"
+                  disabled={!before.length && !scan && !draft}
                   onClick={undo}
                 >
                   <Undo2 />
@@ -312,7 +404,8 @@ export default function FontLab() {
                   type="button"
                   className="tool"
                   aria-label="Redo"
-                  disabled={!after.length}
+                  title="Redo (Ctrl+Shift+Z)"
+                  disabled={!after.length || !!scan || !!draft}
                   onClick={forward}
                 >
                   <Redo2 />
@@ -330,7 +423,7 @@ export default function FontLab() {
                   type="button"
                   className="tool"
                   aria-label="Clear letter"
-                  disabled={!glyph}
+                  disabled={!glyph || !!scan || !!draft}
                   onClick={() => setGlyph(empty())}
                 >
                   <Trash2 />
@@ -339,10 +432,16 @@ export default function FontLab() {
             </div>
             <div
               className="stage drawing"
+              role="application"
+              aria-label="Arrow keys move the brush. Hold Shift for larger steps. Space draws."
+              tabIndex={0}
+              onKeyDown={stamp}
+              onFocus={() => aim([width / 2, height / 2])}
+              onBlur={() => aim(null)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                if (e.dataTransfer.files[0])
+                if (!active.current && e.dataTransfer.files[0])
                   importImage(e.dataTransfer.files[0]);
               }}
             >
@@ -351,18 +450,24 @@ export default function FontLab() {
                 aria-label={"Drawing board for " + current}
                 viewBox={"0 0 " + width + " " + height}
                 onPointerDown={(e) => {
-                  if (scan || !e.isPrimary) return;
+                  if (scan || !e.isPrimary || e.button !== 0 || active.current) return;
+                  revision.current++;
                   e.currentTarget.setPointerCapture(e.pointerId);
-                  last.current = getPoint(e);
+                  active.current = { id: e.pointerId, from: getPoint(e), ink: glyph?.slice() ?? empty() };
                   stroke(e);
                 }}
                 onPointerMove={stroke}
-                onPointerLeave={() => aim(null)}
-                onLostPointerCapture={() => {
-                  if (draft) setGlyph(draft);
-                  last.current = null;
-                  draw(null);
+                onPointerLeave={() => {
+                  if (!document.activeElement?.matches(".fontlab .drawing")) aim(null);
                 }}
+                onPointerUp={(e) => {
+                  const pen = active.current;
+                  if (pen?.id !== e.pointerId) return;
+                  stroke(e);
+                  setGlyph(pen.ink);
+                }}
+                onPointerCancel={(e) => { if (active.current?.id === e.pointerId) resetTools(); }}
+                onLostPointerCapture={(e) => { if (active.current?.id === e.pointerId) resetTools(); }}
               >
                 <rect width={width} height={height} fill="white" />
                 {grid && (
@@ -472,14 +577,7 @@ export default function FontLab() {
                       type="button"
                       className="tool"
                       aria-label="Previous glyph"
-                      onClick={() =>
-                        take(
-                          alphabet[
-                            (alphabet.indexOf(current) + alphabet.length - 1) %
-                              alphabet.length
-                          ],
-                        )
-                      }
+                      onClick={() => navigate(-1)}
                     >
                       <ChevronLeft />
                     </button>
@@ -488,13 +586,7 @@ export default function FontLab() {
                       type="button"
                       className="tool"
                       aria-label="Next glyph"
-                      onClick={() =>
-                        take(
-                          alphabet[
-                            (alphabet.indexOf(current) + 1) % alphabet.length
-                          ],
-                        )
-                      }
+                      onClick={() => navigate(1)}
                     >
                       <ChevronRight />
                     </button>
@@ -520,6 +612,37 @@ export default function FontLab() {
                 </>
               )}
             </div>
+            {!pending && (
+              <div className="bar">
+                <div className="tools">
+                  <button type="button" className="tool" title="Copy glyph" aria-label="Copy glyph"
+                    disabled={!glyph || !!draft} onClick={() => copy(glyph.slice())}><Copy /></button>
+                  <button type="button" className="tool" title="Paste glyph" aria-label="Paste glyph"
+                    disabled={!copied || !!draft} onClick={() => copied && setGlyph(copied.slice())}><ClipboardPaste /></button>
+                </div>
+                <div className="tools">
+                  {([
+                    ["Flip horizontally", FlipHorizontal, 0, 0, "x"],
+                    ["Flip vertically", FlipVertical, 0, 0, "y"],
+                    ["Move left", ArrowLeft, -1, 0],
+                    ["Move right", ArrowRight, 1, 0],
+                    ["Move up", ArrowUp, 0, -1],
+                    ["Move down", ArrowDown, 0, 1],
+                  ] as const).map(([label, Icon, dx, dy, flip]) => (
+                    <button type="button" className="tool" title={label} aria-label={label}
+                      key={label} disabled={!glyph || !!draft}
+                      onClick={(e) => {
+                        const step = e.shiftKey ? 8 : 1;
+                        const moved = transform(glyph, dx * step, dy * step, flip);
+                        if (moved === glyph) notify("Moving farther would cut off the glyph.");
+                        else setGlyph(moved);
+                      }}>
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <div className="card controls">
             <div className="tools end">
@@ -533,12 +656,7 @@ export default function FontLab() {
               maxLength={100}
               onChange={(e) => write(e.target.value)}
             />
-            <Proof
-              text={proof}
-              letters={letters}
-              space={space}
-              smooth={smooth}
-            />
+            <Proof text={proof} data={data} />
           </div>
         </div>
         <div className="card controls">
@@ -550,10 +668,10 @@ export default function FontLab() {
                 value={name}
                 maxLength={32}
                 onChange={(e) =>
-                  update({
+                  change({
                     ...data,
                     name: e.target.value.replace(/[^a-zA-Z0-9 -]/g, ""),
-                  })
+                  }, "name")
                 }
               />
             </label>
@@ -564,17 +682,44 @@ export default function FontLab() {
                 min={2}
                 max={20}
                 value={space}
-                onChange={(e) => update({ ...data, space: +e.target.value })}
+                onPointerUp={() => { group.current = ""; }}
+                onChange={(e) => change({ ...data, space: +e.target.value }, "space")}
               />
             </label>
             <label className="check">
               <input
                 type="checkbox"
                 checked={smooth}
-                onChange={(e) => update({ ...data, smooth: e.target.checked })}
+                onChange={(e) => change({ ...data, smooth: e.target.checked })}
               />
               Soften pixel corners
             </label>
+            <details>
+              <summary>Spacing options · {current}</summary>
+              <div className="part">
+                <label>
+                  Word space · {wordSpace} / 1000 em
+                  <input type="range" min={90} max={900} value={wordSpace}
+                    onPointerUp={() => { group.current = ""; }}
+                    onChange={(e) => change({ ...data, wordSpace: +e.target.value }, "words")} />
+                </label>
+                {["Left bearing", "Right bearing"].map((label, i) => (
+                  <label key={label}>
+                    {label} · {sides[i]}
+                    <input type="range" min={0} max={24} step={0.5} value={sides[i]}
+                      onPointerUp={() => { group.current = ""; }}
+                      onChange={(e) => adjustSide(i, +e.target.value)} />
+                  </label>
+                ))}
+                <p className="hint">Custom bearings replace global spacing for this character.</p>
+                <button type="button" className="btn" disabled={!bearings[current]}
+                  onClick={() => {
+                    const next: Bearings = { ...bearings };
+                    delete next[current];
+                    change({ ...data, bearings: next });
+                  }}>Use global spacing</button>
+              </div>
+            </details>
           </div>
           <div className="part">
             <div className="tools end">
@@ -618,7 +763,8 @@ export default function FontLab() {
             <p className="hint">
               Select a character, then draw over the guide or drop a tightly
               cropped letter image on the board. The violet line marks the
-              baseline.
+              baseline. Type a character to select it. Focus the board and
+              use arrows to move the brush, then Space to draw.
             </p>
           </div>
           <div className="part">
@@ -627,8 +773,8 @@ export default function FontLab() {
                 type="button"
                 className="btn"
                 onClick={() => {
-                  change({ ...data, name: "My Hand", letters: {} });
-                  take("A");
+                  resetTools();
+                  change({ ...data, name: "My Hand", letters: {}, bearings: {}, current: "A" });
                 }}
               >
                 Start blank
@@ -637,8 +783,8 @@ export default function FontLab() {
                 type="button"
                 className="btn"
                 onClick={() => {
+                  resetTools();
                   change(initial());
-                  take("A");
                 }}
               >
                 Load sample
