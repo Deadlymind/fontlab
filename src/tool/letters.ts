@@ -15,6 +15,17 @@ export type Bearings = Record<string, [number, number]>;
 export const defaultWordSpace = 330;
 export const units = 9;
 
+// Keep the glyph available to the UI even when the language changes after export.
+export class FontExportError extends Error {
+  readonly glyph?: string;
+  constructor(glyph?: string) {
+    super(glyph
+      ? `Remove small specks in ${glyph} before exporting.`
+      : "Draw a character before exporting.");
+    this.glyph = glyph;
+  }
+}
+
 // The specimen and OpenType writer use the same rounded font units.
 export function metrics(ink: Ink, space: number, sides?: [number, number]) {
   const { left, span } = measure(ink);

@@ -22,10 +22,13 @@ import {
   ChevronLeft,
   Grid2X2,
 } from "lucide-react";
+import { plural, rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import {
   type Ink,
   type Point,
   type Bearings,
+  FontExportError,
   baseline,
   brush,
   empty,
@@ -41,16 +44,45 @@ import {
   outlines,
   bitmap,
 } from "./letters";
-import { starter } from "./sample";
+import { example, starter } from "./sample";
 import { download, clamp } from "./util";
 import "./studio.css";
 
 const alphabet = chars.join("");
-type Family = ReturnType<typeof readProject>;
+const characterGroups = [
+  ["ABC", "Uppercase letters"],
+  ["abc", "Lowercase letters"],
+  ["123", "Digits"],
+  ["!?#", "Punctuation and symbols"],
+] as const;
+// Imported names and edits are literal strings, even if they match a preset.
+// Keep preset keys in undo history and resolve them only for display and export.
+type Family = Omit<ReturnType<typeof readProject>, "name"> & {
+  name: string | { preset: "Jetstream" | "My Hand" };
+};
+type Notice = string | FontExportError | { count: number };
+
+function isolatedGlyph(glyph: string) {
+  return rtl() ? `\u2066${glyph}\u2069` : glyph;
+}
+function noticeText(msg: Notice) {
+  if (typeof msg === "string") return t(msg);
+  if (msg instanceof FontExportError) {
+    return msg.glyph
+      ? t("Remove small specks in {glyph} before exporting.", { glyph: isolatedGlyph(msg.glyph) })
+      : t("Draw a character before exporting.");
+  }
+  return plural(
+    msg.count,
+    "Font verified in your browser. The download includes {count} drawn character and a space.",
+    "Font verified in your browser. The download includes {count} drawn characters and a space.",
+  );
+}
+
 // Keep both selections so browsing between edits cannot redirect undo or redo.
 type Edit = { prior: Family; next: Family };
 function initial(): Family {
-  return { name: "Jetstream", letters: starter(), space: 10, smooth: true,
+  return { name: { preset: "Jetstream" }, letters: starter(), space: 10, smooth: true,
     current: "A", bearings: {}, wordSpace: defaultWordSpace };
 }
 function Glyph({ ink, smooth }: { ink: Ink; smooth: boolean }) {
@@ -65,30 +97,35 @@ function Proof({
   data: Family;
 }) {
   const { letters, space, smooth, bearings, wordSpace } = data;
+  // A drawn glyph is an SVG, so the browser cannot infer its text direction.
+  // Keep unsupported scripts together so the fallback font can shape them.
+  const direction = /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)
+    ? "rtl"
+    : "ltr";
   return (
-    <div role="img" className="proof" translate="no" aria-label={text} dir="ltr">
+    <div role="img" className="proof" translate="no" aria-label={text} dir={direction}>
       {(text.match(/[^ ]+| /g) ?? []).map((word, index) =>
         word === " " ? (
           <span key={index} style={{ width: wordSpace * 0.66 / units }} />
         ) : (
           <span key={index} className="proof-word">
-          {Array.from(word).map((c, i) => {
-        const key = c + "-" + i,
-          ink = letters[c];
-        if (!ink) return <span key={key}>{c}</span>;
-        const { origin, advance } = metrics(ink, space, bearings[c]);
-        return (
-          <svg
-            key={key}
-            aria-hidden="true"
-            width={advance * 0.66 / units}
-            height={height * 0.66}
-            viewBox={[origin / units, 0, advance / units, height].join(" ")}
-          >
-            <Glyph ink={ink} smooth={smooth} />
-          </svg>
-        );
-          })}
+            {(word.match(/[!-~]|[^!-~]+/gu) ?? []).map((c, i) => {
+              const key = c + "-" + i,
+                ink = letters[c];
+              if (!ink) return <span key={key} dir="auto">{c}</span>;
+              const { origin, advance } = metrics(ink, space, bearings[c]);
+              return (
+                <svg
+                  key={key}
+                  aria-hidden="true"
+                  width={advance * 0.66 / units}
+                  height={height * 0.66}
+                  viewBox={[origin / units, 0, advance / units, height].join(" ")}
+                >
+                  <Glyph ink={ink} smooth={smooth} />
+                </svg>
+              );
+            })}
           </span>
         )
       )}
@@ -96,15 +133,25 @@ function Proof({
   );
 }
 export default function FontLab() {
+  const lang = useLocale();
+  const number = useMemo(() => new Intl.NumberFormat(lang, { useGrouping: false }), [lang]);
   const [data, update] = useState(initial);
-  const { name, letters, space, smooth, current, bearings, wordSpace } = data;
+  const { letters, space, smooth, current, bearings, wordSpace } = data;
+  const family = typeof data.name === "string"
+    ? { native: data.name, spelling: data.name }
+    : example(data.name.preset);
+  const name = family.spelling;
+  const fallback = example("Hand Lettered");
+  const displayed = name.trim() ? family : fallback;
   const [copied, copy] = useState<Ink | null>(null),
     [tool, mode] = useState("pen"),
     [size, setSize] = useState(10),
     [grid, setGrid] = useState(true);
-  const [proof, write] = useState("HELLO WORLD"),
-    [msg, notify] = useState(""),
+  const [customProof, write] = useState<string | null>(null),
+    [msg, notify] = useState<Notice>(""),
     [busy, busySet] = useState(false);
+  const greeting = example("HELLO WORLD");
+  const proof = customProof ?? greeting.spelling;
   const [before, remember] = useState<Edit[]>([]),
     [after, redo] = useState<Edit[]>([]);
   const active = useRef<{ id: number; from: Point; ink: Ink } | null>(null),
@@ -232,28 +279,25 @@ export default function FontLab() {
     const compact = Object.fromEntries(
       Object.entries(letters).map(([k, v]) => [k, v.join("")]),
     );
-    download(JSON.stringify({ ...data, letters: compact }), "fontlab.json");
+    download(JSON.stringify({ ...data, name, letters: compact }), "fontlab.json");
   }
   async function generate() {
     busySet(true);
     try {
       const { compile, cleanName } = await import("./opentype");
-      const binary = compile(name, letters, space, smooth, bearings, wordSpace);
+      const familyName = cleanName(displayed.spelling);
+      const binary = compile(familyName, letters, space, smooth, bearings, wordSpace);
       const face = new FontFace("FontLabProof", binary);
       await face.load();
       download(
         new Blob([binary], { type: "font/otf" }),
-        cleanName(name).replace(/ /g, "-") + ".otf",
+        familyName.replace(/ /g, "-") + ".otf",
       );
-      notify(
-        "Font verified in your browser. The download includes " +
-          Object.keys(letters).length +
-          " drawn characters and a space.",
-      );
+      notify({ count: Object.keys(letters).length });
     } catch (e) {
       notify(
-        e instanceof Error && e.message.startsWith("Remove")
-          ? e.message
+        e instanceof FontExportError
+          ? e
           : "The font could not be created. Check your imported characters and try again.",
       );
     } finally {
@@ -346,13 +390,13 @@ export default function FontLab() {
             onClick={generate}
           >
             <Download />
-            {busy ? "Checking…" : "Export OTF"}
+            <span translate="no">{busy ? t("Checking…") : t("Export OTF")}</span>
           </button>
         </div>
       </div>
       {msg && (
-        <p className="message" role="status">
-          {msg}
+        <p className="message" role="status" translate="no">
+          {noticeText(msg)}
         </p>
       )}
       <div className="deck">
@@ -387,7 +431,7 @@ export default function FontLab() {
                   value={size}
                   onChange={(e) => setSize(+e.target.value)}
                 />
-                <span className="code">{size}</span>
+                <span className="code">{number.format(size)}</span>
               </label>
               <div className="tools">
                 <button
@@ -433,7 +477,8 @@ export default function FontLab() {
             <div
               className="stage drawing"
               role="application"
-              aria-label="Arrow keys move the brush. Hold Shift for larger steps. Space draws."
+              translate="no"
+              aria-label={t("Arrow keys move the brush. Hold Shift for larger steps. Space draws.")}
               tabIndex={0}
               onKeyDown={stamp}
               onFocus={() => aim([width / 2, height / 2])}
@@ -447,7 +492,7 @@ export default function FontLab() {
             >
               <svg
                 role="img"
-                aria-label={"Drawing board for " + current}
+                aria-label={t("Drawing board for {glyph}", { glyph: isolatedGlyph(current) })}
                 viewBox={"0 0 " + width + " " + height}
                 onPointerDown={(e) => {
                   if (scan || !e.isPrimary || e.button !== 0 || active.current) return;
@@ -649,9 +694,15 @@ export default function FontLab() {
               <h2>Type specimen</h2>
               <span className="hint">Undrawn characters appear grey</span>
             </div>
+            {customProof === null && proof !== greeting.native && (
+              <p className="hint" translate="no">
+                {t("Latin spelling of “{text}”", { text: greeting.native })}
+              </p>
+            )}
             <input
               className="field"
               aria-label="Preview text"
+              dir="auto"
               value={proof}
               maxLength={100}
               onChange={(e) => write(e.target.value)}
@@ -662,9 +713,17 @@ export default function FontLab() {
         <div className="card controls">
           <div className="part">
             <label>
-              Font family
+              <span>
+                Font family
+                {displayed.native !== displayed.spelling && (
+                  <bdi className="hint" translate="no"> · {displayed.native}</bdi>
+                )}
+              </span>
               <input
                 className="field"
+                dir="ltr"
+                translate="no"
+                placeholder={fallback.spelling}
                 value={name}
                 maxLength={32}
                 onChange={(e) =>
@@ -676,7 +735,7 @@ export default function FontLab() {
               />
             </label>
             <label>
-              Letter spacing · {space}
+              <span translate="no">{t("Letter spacing ·")} {number.format(space)}</span>
               <input
                 type="range"
                 min={2}
@@ -695,17 +754,20 @@ export default function FontLab() {
               Soften pixel corners
             </label>
             <details>
-              <summary>Spacing options · {current}</summary>
+              <summary translate="no">{t("Spacing options ·")} <bdi dir="ltr">{current}</bdi></summary>
               <div className="part">
                 <label>
-                  Word space · {wordSpace} / 1000 em
+                  <span translate="no">
+                    {t("Word space ·")}{" "}
+                    <bdi dir="ltr">{number.format(wordSpace)} / {number.format(1000)} em</bdi>
+                  </span>
                   <input type="range" min={90} max={900} value={wordSpace}
                     onPointerUp={() => { group.current = ""; }}
                     onChange={(e) => change({ ...data, wordSpace: +e.target.value }, "words")} />
                 </label>
                 {["Left bearing", "Right bearing"].map((label, i) => (
                   <label key={label}>
-                    {label} · {sides[i]}
+                    <span translate="no">{t(label)} · {number.format(sides[i])}</span>
                     <input type="range" min={0} max={24} step={0.5} value={sides[i]}
                       onPointerUp={() => { group.current = ""; }}
                       onChange={(e) => adjustSide(i, +e.target.value)} />
@@ -724,15 +786,18 @@ export default function FontLab() {
           <div className="part">
             <div className="tools end">
               <h2>Characters</h2>
-              <span className="code">
-                {Object.keys(letters).length} / {alphabet.length}
+              <span className="code" translate="no">
+                {number.format(Object.keys(letters).length)} / {number.format(alphabet.length)}
               </span>
             </div>
             <div className="panes">
-              {["ABC", "abc", "123", "!?#"].map((name, i) => (
+              {characterGroups.map(([name, title], i) => (
                 <button
                   type="button"
                   key={name}
+                  title={t(title)}
+                  translate="no"
+                  dir="ltr"
                   aria-pressed={tab === i}
                   onClick={() => take(chars[i][0])}
                 >
@@ -745,7 +810,8 @@ export default function FontLab() {
                 <button
                   type="button"
                   key={c}
-                  aria-label={"Edit " + c}
+                  translate="no"
+                  aria-label={t("Edit {glyph}", { glyph: isolatedGlyph(c) })}
                   title={c}
                   aria-pressed={current === c}
                   onClick={() => take(c)}
@@ -774,7 +840,7 @@ export default function FontLab() {
                 className="btn"
                 onClick={() => {
                   resetTools();
-                  change({ ...data, name: "My Hand", letters: {}, bearings: {}, current: "A" });
+                  change({ ...data, name: { preset: "My Hand" }, letters: {}, bearings: {}, current: "A" });
                 }}
               >
                 Start blank

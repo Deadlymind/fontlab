@@ -1,4 +1,56 @@
+import { locale, t } from "../i18n";
 import { type SetOfLetters, type Point, brush, empty } from "./letters";
+
+// The starter has A–Z and digits. Project and PostScript names are ASCII.
+// Only built-in examples use these spellings, never imported or edited text.
+type Example = "HELLO WORLD" | "Jetstream" | "My Hand" | "Hand Lettered";
+const latin: Record<string, Record<Example, string>> = {
+  ar: {
+    "HELLO WORLD": "MARHABAN BILALAM", Jetstream: "Tayyar Nafith",
+    "My Hand": "Khatti", "Hand Lettered": "Khatt Yadawi",
+  },
+  ru: {
+    "HELLO WORLD": "PRIVET MIR", Jetstream: "Struynoe Techenie",
+    "My Hand": "Moy Pocherk", "Hand Lettered": "Ruchnaya Nadpis",
+  },
+  uk: {
+    "HELLO WORLD": "PRYVIT SVITE", Jetstream: "Strumeneva Techiia",
+    "My Hand": "Mii Pocherk", "Hand Lettered": "Ruchnyi Napys",
+  },
+  hi: {
+    "HELLO WORLD": "NAMASTE DUNIYA", Jetstream: "Jet Dhara",
+    "My Hand": "Meri Likhavat", "Hand Lettered": "Hath Ki Likhavat",
+  },
+  bn: {
+    "HELLO WORLD": "HELLO BISHWO", Jetstream: "Jet Probaho",
+    "My Hand": "Amar Hater Lekha", "Hand Lettered": "Hater Lekha",
+  },
+  ja: {
+    "HELLO WORLD": "KONNICHIWA SEKAI", Jetstream: "Jetto Kiryu",
+    "My Hand": "Watashi no Moji", "Hand Lettered": "Tegaki Moji",
+  },
+  ko: {
+    "HELLO WORLD": "ANNYEONG SESANGA", Jetstream: "Jeteu Giryu",
+    "My Hand": "Nae Geulssi", "Hand Lettered": "Songeulssi",
+  },
+  zh: {
+    "HELLO WORLD": "SHIJIE NI HAO", Jetstream: "Gaokong Jiliu",
+    "My Hand": "Wode Shouxieti", "Hand Lettered": "Shouxieti",
+  },
+  ur: {
+    "HELLO WORLD": "SALAM DUNIYA", Jetstream: "Tez Hawai Dhara",
+    "My Hand": "Meri Likhai", "Hand Lettered": "Hath Ki Likhai",
+  },
+};
+export function example(key: Example) {
+  const native = t(key);
+  const spelling = latin[locale()]?.[key] ?? native.normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/Đ/g, "D")
+    .replace(/đ/g, "d")
+    .replace(/ı/g, "i");
+  return { native, spelling };
+}
 
 // Ordered pen strokes in a 6 x 8 grid for an editable starter alphabet.
 const skeleton: Record<string, string> = {

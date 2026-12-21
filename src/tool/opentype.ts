@@ -1,6 +1,7 @@
 import { Font, Glyph, Path } from "opentype.js";
+import { example } from "./sample";
 import {
-  outlines, metrics, baseline, defaultWordSpace, units,
+  outlines, metrics, baseline, defaultWordSpace, units, FontExportError,
   type Bearings, type SetOfLetters,
 } from "./letters";
 
@@ -10,7 +11,7 @@ export function cleanName(raw: string) {
       .replace(/[^a-zA-Z0-9 -]/g, "")
       .trim()
       .replace(/\s+/g, " ")
-      .slice(0, 32) || "Hand Lettered"
+      .slice(0, 32) || example("Hand Lettered").spelling
   );
 }
 export function compile(
@@ -39,7 +40,7 @@ export function compile(
       outline.length > 240 ||
       outline.reduce((n, p) => n + p.length, 0) > 4400
     )
-      throw Error("Remove small specks in " + ch + " before exporting.");
+      throw new FontExportError(ch);
     for (const loop of outline) {
       loop.forEach(([x, y], i) => {
         const px = Math.round(x * units) - origin,
@@ -59,7 +60,7 @@ export function compile(
       }),
     );
   }
-  if (glyphs.length === 2) throw Error("Draw a character before exporting.");
+  if (glyphs.length === 2) throw new FontExportError();
   const font = new Font({
     familyName: cleanName(name),
     styleName: "Regular",
