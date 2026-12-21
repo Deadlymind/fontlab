@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://fontlab.deadlymind.com/sitemap.xml
