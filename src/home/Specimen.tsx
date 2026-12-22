@@ -45,7 +45,7 @@ export function Specimen() {
     <section className="falls">
       <div className="falls-head">
         <h2 className="hand">Draw it once, use it at any size</h2>
-        <Dial className="falls-dial" label="Weight of the strokes, in per cent" value={weight} min={50} max={180} step={5} onChange={setWeight} />
+        <Dial className="falls-dial" label="Weight of the strokes, in per cent" value={weight} min={50} max={180} onChange={setWeight} />
       </div>
       <div className="falls-lines" lang="en" translate="no">
         {falls.map((text, at) => (

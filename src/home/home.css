@@ -11,7 +11,7 @@
   font-display: swap;
 }
 .home {
-  --hand: "House Rest", "House Gap", var(--sans);
+  --hand: "House Rest", "House Gap", "House Stand-in", var(--sans);
   overflow-x: clip;
 }
 /* "Own Hand" is made in this tab from the letter that was just drawn. */

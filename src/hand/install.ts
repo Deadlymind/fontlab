@@ -2,7 +2,7 @@
 const installed = new Map<string, FontFace>();
 
 /** Names for the fonts that are made while somebody draws. The style sheets use the same ones. */
-export const families = { own: "Own Hand", weight: "Own Weight", paper: "Paper Hand", working: "Working Hand", ghost: "Ghost Hand" } as const;
+export const families = { own: "Own Hand", weight: "Own Weight", paper: "Paper Hand", working: "Working Hand" } as const;
 
 /** Offers a font file under a name. The one before stays until the new one is ready, so that text never flashes. */
 export async function install(family: string, file: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<void> {

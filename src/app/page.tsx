@@ -1,3 +1,4 @@
+import { preload } from "react-dom";
 import { Closing } from "@/home/Closing";
 import { Contours } from "@/home/Contours";
 import { HandsProvider } from "@/home/Hands";
@@ -21,6 +22,7 @@ const facts = {
 };
 
 export default function Page() {
+  preload("/fonts/missing.woff", { as: "font", type: "font/woff", crossOrigin: "anonymous" });
   return (
     <>
       <script type="application/ld+json">{JSON.stringify(facts)}</script>

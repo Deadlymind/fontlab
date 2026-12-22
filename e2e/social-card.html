@@ -54,15 +54,28 @@
   .card-text .hand:is(:lang(vi)) {
     line-height: 1.12;
   }
-  /* Sizes at which no line ends inside a word. */
-  .card-text .hand:is(:lang(en)) {
-    font-size: 98px;
-  }
-  .card-text .hand:is(:lang(de)) {
+  /* Sizes at which the lines end well and stay clear of the rule above. */
+  .card-text .hand:lang(de) {
     font-size: 90px;
   }
-  .card-text .hand:is(:lang(tr)) {
+  .card-text .hand:lang(pl) {
+    font-size: 82px;
+  }
+  .card-text .hand:is(:lang(en), :lang(tr)) {
     font-size: 80px;
+  }
+  .card-text .hand:lang(uk) {
+    font-size: 56px;
+  }
+  /* A short first line: otherwise it would end inside "hand-drawn", or between two signs that are one word. */
+  .card-text .hand:is(:lang(en), :lang(zh)) {
+    text-wrap: wrap;
+  }
+  .card-text .hand:is(:lang(en), :lang(zh))::before {
+    content: "";
+    float: inline-end;
+    width: 2.6em;
+    height: 1em;
   }
   .card-name {
     position: absolute;

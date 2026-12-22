@@ -371,18 +371,27 @@ test("reads our sample sheet and takes its letters", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test("the button on a message takes back exactly what the message says", async ({ page }) => {
+test("the button on a message takes back what the message says, and goes with the next stroke", async ({ page }) => {
   await editor(page, "/editor/#own");
   await draw(page, board(page), round);
-  await page.getByRole("button", { name: "Project" }).click();
-  await page.getByRole("button", { name: "Load sample" }).click();
+  const project = page.getByRole("button", { name: "Project", exact: true });
   const count = page.locator(".letters-count");
-  await expect(count).toHaveText("87 of 87");
   const message = page.locator(".k-toast", { hasText: "Opened the sample alphabet" });
-  await expect(message).toBeVisible();
-  // One more stroke, and only then the button.
-  await draw(page, board(page), upright);
+  const loadSample = async () => {
+    await project.click();
+    await page.getByRole("button", { name: "Load sample" }).click();
+    await expect(count).toHaveText("87 of 87");
+    await expect(message).toBeVisible();
+  };
+  await loadSample();
   await message.getByRole("button", { name: "Undo" }).click();
+  await expect(count).toHaveText("1 of 87");
+  await loadSample();
+  await draw(page, board(page), upright);
+  await expect(message).toBeHidden();
+  // The font of before is still one step away.
+  await project.click();
+  await page.getByRole("button", { name: "Go back to “My Hand”" }).click();
   await expect(count).toHaveText("1 of 87");
 });
 

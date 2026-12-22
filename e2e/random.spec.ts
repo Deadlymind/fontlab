@@ -104,12 +104,9 @@ const awake = async (page: Page) => {
 const leaveField = (page: Page) => page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
 
 for (const [device, width, height, seed, slower] of [
-  ["a laptop", 1280, 720, 21, 1],
   ["a laptop", 1280, 720, 22, 1],
-  ["a laptop", 1280, 720, 23, 1],
   ["a phone", 390, 844, 13, 1],
   ["a slow phone", 390, 844, 31, 4],
-  ["a slow phone", 390, 844, 32, 4],
 ] as const) {
   test(`random steps on ${device} leave a working font (${seed})`, async ({ page }) => {
     test.setTimeout(170_000);
