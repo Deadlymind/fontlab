@@ -14,6 +14,10 @@ body:has(.studio) {
   height: max(100dvh - 64px, 560px);
   background: var(--sheet);
 }
+/* The desk appears in one piece. On a slow line its lower half arrives later and would push the board up. */
+.studio:not(:has(> .tabs)) {
+  visibility: hidden;
+}
 .icon {
   display: inline-grid;
   flex: none;

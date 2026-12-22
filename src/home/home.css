@@ -27,6 +27,10 @@
   background: var(--sheet);
   padding-block-end: clamp(26px, 4.6svh, 52px);
 }
+/* The size of the word depends on the row below it, so both appear together. */
+.missing:not(:has(> .missing-foot)) {
+  visibility: hidden;
+}
 .missing-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
