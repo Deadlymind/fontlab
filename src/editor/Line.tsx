@@ -3,18 +3,17 @@
 import { RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Dial } from "@/board/Dial";
-import { automaticSides, kernBetween, usualSpacing, zoneOf } from "@/engine/face";
-import { outlineOf } from "@/engine/letter";
+import { kernBetween, usualSpacing } from "@/engine/face";
 import { limits } from "@/engine/project";
 import { plural, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Pairs, signed } from "./Pairs";
 import { useDesk } from "./useDesk";
-import { drawnCount, isDrawn, missingIn, withPair, withSides, withSpacing } from "./work";
+import { drawnCount, missingIn, withPair, withSides, withSpacing } from "./work";
 
 export function Line() {
   useLocale();
-  const { work, live, untouched, change, select, tab, setTab, current, letter } = useDesk();
+  const { work, live, untouched, change, select, tab, setTab, current, sides, moveSide } = useDesk();
   const [mode, setMode] = useState<"text" | "spacing">("text");
   const [size, setSize] = useState(72);
   const [pair, setPair] = useState<string | null>(null);
@@ -27,11 +26,6 @@ export function Line() {
     if (tab === "spacing" || tab === "text") setTab(to);
   };
 
-  const outline = outlineOf(letter);
-  const sides = outline ? (spacing.sides[current] ?? automaticSides(outline, zoneOf(current), spacing)) : null;
-  const setSide = (which: 0 | 1, value: number) => {
-    if (sides) change((now) => withSides(now, current, which ? [sides[0], value] : [value, sides[1]]), `sides ${current}`);
-  };
   const [first, second] = pair ? [...pair] : [];
   const kern = live && first && second ? (spacing.pairs[first + second] ?? kernBetween(live.face, first, second)) : 0;
 
@@ -47,7 +41,10 @@ export function Line() {
           </button>
         </fieldset>
         {shown === "text" ? (
-          <Dial label="Size" value={size} min={20} max={200} onChange={setSize} />
+          <>
+            <Dial label="Size" value={size} min={20} max={200} onChange={setSize} />
+            <Dial label="Variation" value={spacing.vary} min={limits.vary[0]} max={limits.vary[1]} onChange={(vary) => change((now) => withSpacing(now, { vary }), "vary")} />
+          </>
         ) : (
           <>
             <Dial label="White between letters" value={spacing.space} min={limits.space[0]} max={limits.space[1]} onChange={(space) => change((now) => withSpacing(now, { space }), "space")} />
@@ -61,6 +58,7 @@ export function Line() {
           <textarea
             value={work.text}
             aria-label={t("Preview text")}
+            translate="no"
             maxLength={2000}
             spellCheck={false}
             data-user-content=""
@@ -108,10 +106,10 @@ export function Line() {
             ) : (
               <p className="small">Drag the white between two letters to move them.</p>
             )}
-            {sides && isDrawn(letter) ? (
+            {sides ? (
               <div className="line-set">
-                <Dial label={t("Left of {glyph}", { glyph: current })} value={Math.round(sides[0])} min={limits.side[0]} max={limits.side[1]} onChange={(value) => setSide(0, value)} />
-                <Dial label={t("Right of {glyph}", { glyph: current })} value={Math.round(sides[1])} min={limits.side[0]} max={limits.side[1]} onChange={(value) => setSide(1, value)} />
+                <Dial label={t("Left of {glyph}", { glyph: current })} value={Math.round(sides[0])} min={limits.side[0]} max={limits.side[1]} onChange={(value) => moveSide(0, value - sides[0])} />
+                <Dial label={t("Right of {glyph}", { glyph: current })} value={Math.round(sides[1])} min={limits.side[0]} max={limits.side[1]} onChange={(value) => moveSide(1, value - sides[1])} />
                 {current in spacing.sides ? (
                   <button type="button" className="plain" onClick={() => change((now) => withSides(now, current, null))}>
                     <RotateCcw size={18} aria-hidden="true" />

@@ -23,7 +23,7 @@ export function isDrawable(text: string): boolean {
   return [...text].length === 1 && text.normalize("NFC") === text && /^[^\p{C}\p{Z}\p{M}]$/u.test(text);
 }
 
-export const limits = { space: [0, 260], word: [60, 900], side: [-300, 600], kern: [-400, 400], width: [8, 260], smooth: [0, 80] } as const;
+export const limits = { space: [0, 260], word: [60, 900], side: [-300, 600], kern: [-400, 400], vary: [0, 100], width: [8, 260], smooth: [0, 80] } as const;
 
 const tidy = (value: number, digits: number) => Math.round(value * digits) / digits;
 
@@ -87,7 +87,7 @@ function readSpacing(value: unknown): Spacing {
     if ([...pair].length !== 2) throw wrong();
     pairs[pair] = numberIn(kern, limits.kern);
   }
-  return { even: value.even, space: numberIn(value.space, limits.space), word: numberIn(value.word, limits.word), kerning: value.kerning, sides, pairs };
+  return { even: value.even, space: numberIn(value.space, limits.space), word: numberIn(value.word, limits.word), kerning: value.kerning, sides, pairs, vary: value.vary === undefined ? 0 : numberIn(value.vary, limits.vary) };
 }
 
 const readName = (value: unknown): string => {
@@ -195,7 +195,7 @@ function readFirst(value: Unknown, letters: Unknown): Project {
   return {
     name: readName(name),
     letters: drawn,
-    spacing: { even: false, space: numberIn(space, [2, 20]) * old.unit, word: numberIn(wordSpace, [90, 900]), kerning: false, sides, pairs: {} },
+    spacing: { even: false, space: numberIn(space, [2, 20]) * old.unit, word: numberIn(wordSpace, [90, 900]), kerning: false, sides, pairs: {}, vary: 0 },
     current: typeof current === "string" ? current : (characters.find((character) => drawn[character]) ?? "A"),
     text: "",
   };

@@ -62,6 +62,9 @@ const rowOf = (y: number) => Math.floor((y - lowest) / rowHeight);
 export type Zone = "small" | "large" | "own";
 const zones: Record<Exclude<Zone, "own">, readonly [number, number]> = { small: [rowOf(0), rowOf(460)], large: [rowOf(0), rowOf(690)] };
 
+/** As many rows above or below its zone, a letter still belongs to it. */
+const beyond = 6;
+
 /** Ink of two letters never comes nearer than this part of the space, in any direction. */
 const clearance = 0.72;
 /** White deeper than this no longer looks like part of the gap. */
@@ -79,13 +82,20 @@ function distanceFor(white: (at: number) => number, wanted: number, low: number,
   return (from + to) / 2;
 }
 
+const bearings = new WeakMap<Profile, { zone: Zone; space: number; sides: readonly [number, number] }>();
 /**
  * The space that a letter needs on both sides so that the white looks even:
  * the distance it would keep from a straight upright line, less the half that
  * belongs to the line. `space` is the white between two such lines.
  */
-export function bearingsOf(profile: Profile, zone: Zone, space: number): [left: number, right: number] {
+export function bearingsOf(profile: Profile, zone: Zone, space: number): readonly [left: number, right: number] {
+  // Most letters are the same as a moment ago, when only one of them was changed.
+  const kept = bearings.get(profile);
+  if (kept?.zone === zone && kept.space === space) return kept.sides;
   let [from, to] = zone === "own" ? [profile.first, profile.last] : zones[zone];
+  // Whoever draws beyond the lines a little still means a letter of that height. The bar of a high T counts, the top of a b does not.
+  if (profile.last > to + 1 && profile.last < to + beyond) to = profile.last;
+  if (profile.first < from - 1 && profile.first > from - beyond) from = profile.first;
   // A letter that hardly touches its zone, such as a tilde among capitals, is measured where it is.
   if (Math.min(to, profile.last) - Math.max(from, profile.first) < 3) [from, to] = [profile.first, profile.last];
   const depth = depthOf(space);
@@ -100,7 +110,9 @@ export function bearingsOf(profile: Profile, zone: Zone, space: number): [left: 
     for (let row = from; row <= to; row += 1) nearest = Math.min(nearest, side[row]);
     return Math.round(Math.max(-240, space * clearance - nearest, distanceFor(white, space, -400, space)) - space / 2);
   };
-  return [one(profile.left), one(profile.right)];
+  const sides = [one(profile.left), one(profile.right)] as const;
+  bearings.set(profile, { zone, space, sides });
+  return sides;
 }
 
 /** The distance between the outermost ink of two neighbours at which their white looks even. */

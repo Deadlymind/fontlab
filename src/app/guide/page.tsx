@@ -56,6 +56,10 @@ export default function Page() {
         <p>The white on both sides of a letter comes from its shape, and pairs such as T and o are moved together. Type your own words into the text field to see it at work.</p>
         <p>If a pair still looks wrong, open the spacing view and drag the white between the two letters. Your correction stays, whatever else you change.</p>
       </Row>
+      <Row title="Vary">
+        <p>A hand never writes a letter the same way twice. So your font gets two more forms of every letter and digit, a little different in slant, size and curve. The three take turns as you type.</p>
+        <p>The Variation slider beside your text sets how far they differ. At 0 every a looks like the one you drew.</p>
+      </Row>
       <Row title="Download">
         <p>The font comes as OTF for most programs, as TTF for older ones and as WOFF for websites. A set of light, regular and bold is made from the same strokes, and the proof sheet shows everything on paper.</p>
         <p>Keep the project file as well. It holds your strokes, so you can go on drawing on any other device.</p>

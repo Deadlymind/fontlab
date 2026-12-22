@@ -10,18 +10,18 @@ const red = "#E03A3E";
 const faint = "#D9DEF2";
 const point = 25.4 / 72;
 
-/** Sets a line of text in the font and says how wide it is. */
-export function paintLine(painter: Painter, face: Face, text: string, x: number, y: number, size: number, colour = ink): number {
+/** Sets a line of text in the font and says how wide it is. With `turns` the forms of a letter take turns. */
+export function paintLine(painter: Painter, face: Face, text: string, x: number, y: number, size: number, colour = ink, turns = false): number {
   const scale = size / 1000;
-  const { glyphs, width } = setLine(face, text);
-  for (const { glyph, x: at } of glyphs) for (const { outline, dx, dy } of glyph.pieces) painter.shape(outline, x + (at + dx) * scale, y - dy * scale, size, colour);
+  const { glyphs, width } = setLine(face, text, turns);
+  for (const { form, x: at } of glyphs) for (const { outline, dx, dy } of form.pieces) painter.shape(outline, x + (at + dx) * scale, y - dy * scale, size, colour);
   return width * scale;
 }
 
 /** Breaks text into lines that fit. A word that is too long on its own is broken where it has to be. */
-export function wrapped(face: Face, text: string, size: number, room: number): string[] {
+export function wrapped(face: Face, text: string, size: number, room: number, turns = false): string[] {
   const lines: string[] = [];
-  const fits = (line: string) => (setLine(face, line).width * size) / 1000 <= room;
+  const fits = (line: string) => (setLine(face, line, turns).width * size) / 1000 <= room;
   for (const paragraph of text.split("\n")) {
     let line = "";
     for (const word of paragraph.split(" ")) {
@@ -81,12 +81,12 @@ export function proofPages({ face, name, text, groups, size, words }: ProofInput
     width,
     height,
     paint(painter) {
-      const natural = setLine(face, title).width;
+      const natural = setLine(face, title, true).width;
       const big = title ? Math.min(46, (room / natural) * 1000) : 14;
       const base = 24 + big * 0.7;
       painter.line(0, base, width, base, 0.25, red);
       painter.line(0, base - (guides.small / 1000) * big, width, base - (guides.small / 1000) * big, 0.15, "#F3AFB3");
-      if (title) paintLine(painter, face, title, edge, base, big, blue);
+      if (title) paintLine(painter, face, title, edge, base, big, blue, true);
       else painter.words(name, edge, base, 10, blue);
       painter.words(words.facts, edge, base + 13, 3.6, ink);
       painter.words(words.date, width - edge, base + 13, 3.6, ink, "end");
@@ -114,12 +114,12 @@ export function proofPages({ face, name, text, groups, size, words }: ProofInput
       const line = usable(text.replace(/\s+/g, " ").trim());
       for (const points of [48, 36, 28, 22, 18, 14, 12, 10, 8]) {
         const em = points * point;
-        const lines = wrapped(face, line, em, room - 14).slice(0, points > 20 ? 2 : 3);
+        const lines = wrapped(face, line, em, room - 14, true).slice(0, points > 20 ? 2 : 3);
         if (y + lines.length * em * 1.2 > height - 20) break;
         for (const [at, part] of lines.entries()) {
           y += em * (at ? 1.2 : 1.35);
           if (!at) painter.words(`${points} pt`, edge, y, 2.8, blue);
-          paintLine(painter, face, part, edge + 14, y, em);
+          paintLine(painter, face, part, edge + 14, y, em, ink, true);
         }
         y += 2;
       }

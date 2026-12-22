@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { cast, kernBetween, pairOf, setLine, together, usualSpacing } from "./face";
-import { flipLetter, type Letter, outlineOf, type Stroke } from "./letter";
+import { flipLetter, type Letter, moveLetter, outlineOf, type Stroke } from "./letter";
 import { bearingsOf, gapOf, kernOf, profileOf } from "./spacing";
 import { starter } from "./starter";
 import { whiteBetween } from "./white";
@@ -14,7 +14,8 @@ const profile = (letter: Letter) => {
 };
 
 it("gives two upright lines the white that was asked for, to one step of the grid", () => {
-  const line = profile(bar(300, -60, 540));
+  // Long enough that its round ends lie far outside the small letters.
+  const line = profile(bar(300, -120, 620));
   for (const side of bearingsOf(line, "small", 90)) expect(Math.abs(side - 45)).toBeLessThan(2);
   expect(Math.abs(gapOf(line, line, 90) - 90)).toBeLessThan(4);
   expect(kernOf(line, line, 90, 90)).toBe(0);
@@ -25,6 +26,15 @@ it("lets open letters stand closer", () => {
   const [stem] = bearingsOf(profile(bar(300, -60, 760)), "large", 92);
   expect(left).toBeLessThan(stem);
   expect(right).toBeLessThan(stem);
+});
+
+it("counts the bar of a T that somebody drew too high", () => {
+  const raised = moveLetter(house.T, 0, 70);
+  const [, usual] = bearingsOf(profile(house.T), "large", 92);
+  const [, right] = bearingsOf(profile(raised), "large", 92);
+  expect(Math.abs(right - usual)).toBeLessThan(12);
+  // The top of a b is no part of the row of small letters.
+  expect(bearingsOf(profile(house.b), "small", 92)[1]).toBeGreaterThan(-30);
 });
 
 it("pulls T and o together and leaves n and n alone", () => {

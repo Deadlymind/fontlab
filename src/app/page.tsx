@@ -4,6 +4,7 @@ import { HandsProvider } from "@/home/Hands";
 import { Missing } from "@/home/Missing";
 import { Paper } from "@/home/Paper";
 import { Specimen } from "@/home/Specimen";
+import { Turns } from "@/home/Turns";
 import { Whites } from "@/home/Whites";
 import { product } from "@/site/product";
 import "@/home/home.css";
@@ -27,8 +28,9 @@ export default function Page() {
         <Missing />
         <Specimen />
         <Contours />
-        <Paper />
         <Whites />
+        <Turns />
+        <Paper />
         <Closing />
       </HandsProvider>
     </>

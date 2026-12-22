@@ -44,6 +44,20 @@ const loads = (page: Page, file: Buffer) =>
     await face.load();
     return face.status;
   }, file.toString("base64"));
+/** How much wider "aa" is with one form of the letter than with two that take turns, in pixels at a size of 400. */
+const varies = (page: Page, family: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement("span");
+    probe.textContent = "aa";
+    probe.translate = false;
+    probe.style.cssText = `position:absolute;visibility:hidden;font:400px "${name}";font-family:"${name}" !important`;
+    document.body.append(probe);
+    const turning = probe.getBoundingClientRect().width;
+    probe.style.fontFeatureSettings = '"calt" 0';
+    const still = probe.getBoundingClientRect().width;
+    probe.remove();
+    return still - turning;
+  }, family);
 const serious = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).analyze();
   return violations.filter((found) => found.impact === "serious" || found.impact === "critical").map((found) => `${found.id}: ${found.nodes[0]?.target.join(" ")}`);
@@ -92,6 +106,14 @@ test("every section of the front page shows something real", async ({ page }) =>
   await page.locator(".whites").getByRole("spinbutton", { name: "White between letters" }).fill("180");
   await expect.poll(async () => (await page.locator(".whites svg").first().boundingBox())?.width).toBeGreaterThan((wide?.width ?? 0) + 20);
 
+  // Three forms that take turns, until the slider says that all letters are alike.
+  await near(".turns", "section-turns");
+  const forms = async () => new Set(await page.locator(".turns svg").nth(1).locator("path").evaluateAll((paths) => paths.map((path) => path.getAttribute("d")))).size;
+  expect(await forms()).toBe(10);
+  await page.locator(".turns").getByRole("spinbutton", { name: "Variation" }).fill("0");
+  // b, o, o, k, k, e, e, p, e, r, s
+  await expect.poll(forms).toBe(7);
+
   await page.locator(".paper").getByRole("button", { name: "Read this photo" }).click();
   await expect(page.locator(".paper [role=status]")).toHaveText(/^87 letters read in [\d.]+ seconds\.$/, { timeout: 40_000 });
   await page.waitForTimeout(1400);
@@ -108,6 +130,7 @@ test("front page and editor hold at every width", async ({ page }) => {
     [360, 740],
     [768, 1024],
     [1024, 768],
+    [1366, 650],
     [1920, 1080],
   ]) {
     await page.setViewportSize({ width, height });
@@ -133,6 +156,8 @@ test("front page and editor in German and Arabic", async ({ page }) => {
       await settle(page, 900);
       await shoot(page, `${name}-${lang}`);
     }
+    // The text of the visitor keeps the visitor's font, also where the page itself uses another script.
+    for (const own of [".bar-name", ".line textarea"]) await expect.poll(() => page.locator(own).evaluate((element) => getComputedStyle(element).fontFamily), own).toContain("Working Hand");
   }
 });
 
@@ -321,6 +346,45 @@ test("sets the space between two letters by hand", async ({ page }) => {
   await expect.poll(async () => Number(await hold.getAttribute("aria-valuenow"))).toBe(before);
 });
 
+test("lets the forms of a letter take turns, on the page and in the file", async ({ page }) => {
+  await editor(page);
+  await page.waitForFunction(() => [...document.fonts].some((face) => face.family.includes("Working Hand")));
+  expect(Math.abs(await varies(page, "Working Hand"))).toBeGreaterThan(4);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download font" }).first().click()]);
+  await page.evaluate(async (data) => {
+    document.fonts.add(await new FontFace("Mine", Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))).load());
+  }, (await bytes(download)).toString("base64"));
+  expect(Math.abs(await varies(page, "Mine"))).toBeGreaterThan(4);
+  await page.locator(".line").getByRole("spinbutton", { name: "Variation" }).fill("0");
+  await expect.poll(() => varies(page, "Working Hand")).toBe(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".line").getByRole("spinbutton", { name: "Variation" })).toHaveValue("40");
+});
+
+test("drags the lines beside a letter to change its space", async ({ page }) => {
+  await editor(page);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("button", { name: "Spacing" }).first().click();
+  const right = page.locator(".line-pair").getByRole("spinbutton", { name: "Right of g" });
+  const before = Number(await right.inputValue());
+  await settle(page, 300);
+  const [grip, sheet] = [await page.locator(".field-grip").nth(1).boundingBox(), await board(page).boundingBox()];
+  if (!grip || !sheet) throw new Error("no line");
+  const drawn = await page.locator(".field .board-ink").first().getAttribute("d");
+  // High above the g, where there is only the line.
+  const [x, y] = [grip.x + grip.width / 2, sheet.y + sheet.height * 0.22];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await right.inputValue())).toBeGreaterThan(before + 40);
+  await shoot(page, "editor-sides");
+  // The letter itself has not moved.
+  expect(await page.locator(".field .board-ink").first().getAttribute("d")).toBe(drawn);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(right).toHaveValue(String(before));
+});
+
 test("picks up a stroke, moves it and changes its pen", async ({ page }) => {
   await editor(page);
   await page.keyboard.press("t");
@@ -354,7 +418,13 @@ test("works on a phone", async ({ browser }) => {
   await expect(page.locator(".letters-count")).toHaveText("1 of 87");
   await settle(page, 400);
   await shoot(page, "phone-letters");
-  await page.getByRole("button", { name: "Text", exact: true }).click();
+  // The word around the letter shows below the field and leads to the text.
+  await page.getByRole("button", { name: "Edit a", exact: true }).click();
+  await settle(page, 400);
+  await shoot(page, "phone-drawn");
+  await page.locator(".field-live").click();
+  await expect(page.getByRole("textbox", { name: "Preview text" })).toBeVisible();
+  await expect(board(page)).toBeHidden();
   await settle(page, 300);
   await shoot(page, "phone-text");
   await page.getByRole("button", { name: "Spacing", exact: true }).click();

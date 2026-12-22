@@ -2,7 +2,7 @@
 // The font that follows the hand: cast again after every change, in slices.
 import { useEffect, useRef, useState } from "react";
 import { casting, type Face } from "@/engine/face";
-import { openType } from "@/engine/fontfile";
+import { quickType } from "@/engine/fontfile";
 import { inSlices, unlessStopped } from "@/engine/slices";
 import { families, install, uninstall } from "@/hand/install";
 import { drawnCount, type Work } from "./work";
@@ -38,7 +38,7 @@ export function useLive(work: Work): Live | null {
         const now: Work = wanted.current;
         const face: Face = await inSlices(casting(now.letters, now.spacing, 1, before?.face ?? latest.current), { signal, budget: 9 });
         latest.current = face;
-        if (drawnCount(now)) await install(families.working, openType(face, families.working), signal);
+        if (drawnCount(now)) await install(families.working, quickType(face, families.working), signal);
         else uninstall(families.working);
         signal?.throwIfAborted();
         before = { work: now, face };

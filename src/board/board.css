@@ -9,6 +9,9 @@
 .board[data-tool="move"] {
   cursor: grab;
 }
+.board[data-tool="move"][data-grip="true"] {
+  cursor: ew-resize;
+}
 .board > svg {
   width: 100%;
   height: 100%;

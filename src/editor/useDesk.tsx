@@ -4,8 +4,9 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import type { Tool } from "@/board/Board";
 import { drawingOrder } from "@/engine/characters";
 import { flipLetter, isStroke, type Letter, moveLetter, outlineOf, reink, type Stroke } from "@/engine/letter";
+import { automaticSides, usualSpacing, zoneOf } from "@/engine/face";
 import type { Pen } from "@/engine/marks";
-import { ProjectError, readProject, writeProject } from "@/engine/project";
+import { limits, ProjectError, readProject, writeProject } from "@/engine/project";
 import { housePen } from "@/engine/starter";
 import { sample } from "@/hand/covers";
 import { t } from "@/i18n";
@@ -14,7 +15,7 @@ import { before as shelf, draft, type FromHome, fromHome } from "@/site/handover
 import { remember } from "@/site/returning";
 import { useLocale } from "@/use-locale";
 import { type Live, useLive } from "./live";
-import { allCharacters, changedLetter, drawnCount, isDrawn, ownWork, sampleWork, type Work, withLetter, withLetters, withPen } from "./work";
+import { allCharacters, changedLetter, drawnCount, isDrawn, ownWork, sampleWork, type Work, withLetter, withLetters, withPen, withSides } from "./work";
 
 export type View = { readonly guides: boolean; readonly model: boolean; readonly neighbours: boolean };
 export type Tab = "draw" | "letters" | "text" | "spacing";
@@ -25,6 +26,10 @@ const nothing: ReadonlySet<number> = new Set();
 /** Shown first: a letter with all heights, in the middle of a word of the sample text. */
 const first = "g";
 const pangram = "My quaint jukebox chops vexing waltzes for dogs.";
+const sidesIn = (work: Work, character: string): readonly [number, number] | null => {
+  const outline = outlineOf(work.letters[character] ?? none);
+  return outline && (work.spacing.sides[character] ?? automaticSides(outline, zoneOf(character), work.spacing));
+};
 const newSample = () => sampleWork(t("Shopping List"), sample(pangram));
 const mostBytes = 40_000_000;
 
@@ -72,6 +77,9 @@ export type Desk = {
   readonly pasteLetter: () => void;
   readonly canPaste: boolean;
   readonly flip: (axis: "x" | "y") => void;
+  /** The space left and right of the letter, measured or set by hand. Null while there is no letter. */
+  readonly sides: readonly [number, number] | null;
+  readonly moveSide: (which: 0 | 1, by: number) => void;
 
   readonly startBlank: () => void;
   readonly loadSample: () => void;
@@ -144,7 +152,8 @@ function useMakeDesk(): Desk {
   const keep = useMemo<Kept | null>(() => (untouched ? null : { work, current, pen, view }), [untouched, work, current, pen, view]);
   const unpack = useCallback(
     (stored: Kept) => {
-      reset(stored.work);
+      // A draft from an earlier version of this page may not know every setting yet.
+      reset({ ...stored.work, spacing: { ...usualSpacing, ...stored.work.spacing } });
       setCurrent(stored.current);
       setWholePen(stored.pen);
       setWholeView(stored.view);
@@ -289,10 +298,19 @@ function useMakeDesk(): Desk {
     },
     drop,
     nudge: (dx, dy, byKey) => {
-      const moved = moveLetter(letter, dx, dy, picked.size ? picked : undefined);
-      if (moved !== letter) setLetter(moved, "move");
-      else if (byKey && letter.length) toast(t("Moving farther would cut off the glyph."), { id: "edge" });
+      const only = picked.size ? picked : undefined;
+      // From the newest state: a fast hand moves on before the page has drawn the last step.
+      change((now) => withLetter(now, current, moveLetter(now.letters[current] ?? none, dx, dy, only)), `move ${current}`);
+      if (byKey && letter.length && moveLetter(letter, dx, dy, only) === letter) toast(t("Moving farther would cut off the glyph."), { id: "edge" });
     },
+    sides: sidesIn(work, current),
+    moveSide: (which, by) =>
+      change((now) => {
+        const sides = sidesIn(now, current);
+        if (!sides) return now;
+        const next = Math.min(limits.side[1], Math.max(limits.side[0], Math.round(sides[which] + by)));
+        return withSides(now, current, which ? [sides[0], next] : [next, sides[1]]);
+      }, `sides ${current}`),
     remove: () => {
       if (!letter.length) return;
       setLetter(picked.size ? letter.filter((_, at) => !picked.has(at)) : none);
@@ -318,7 +336,13 @@ function useMakeDesk(): Desk {
     flip: (axis) => setLetter(flipLetter(letter, axis)),
 
     startBlank: () => replace(ownWork(t("My Hand"), work.text), drawingOrder[0], untouched ? undefined : t("Started a blank font")),
-    loadSample: () => replace(pristine, first, t("Opened the sample alphabet")),
+    loadSample: () => {
+      // In the language of the page, which may have changed since the page was opened.
+      const fresh = newSample();
+      const same = fresh.name === pristine.name && fresh.text === pristine.text;
+      if (!same) setPristine(fresh);
+      replace(same ? pristine : fresh, first, t("Opened the sample alphabet"));
+    },
     openProject: async (file) => {
       try {
         if (file.size > mostBytes) throw new ProjectError("This file is too large for a FontLab project.");

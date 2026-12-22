@@ -1,9 +1,11 @@
 // Puts a font together: every drawn letter, what can be derived from it, the
 // space around each and the corrections between pairs.
+import { apart, edgesOf, type Reach, type Standing } from "./apart";
 import type { Made, Piece } from "./derive";
 import { derived } from "./derive";
 import { type Letter, type Outline, outlineOf } from "./letter";
 import { bearingsOf, kernOf, type Profile, profileOf, type Zone } from "./spacing";
+import { otherForms, varied } from "./vary";
 import { boxOf, type Contour, mapContour } from "./vector";
 
 export type Spacing = {
@@ -19,8 +21,13 @@ export type Spacing = {
   readonly sides: Readonly<Record<string, readonly [number, number]>>;
   /** Corrections of single pairs, set by hand. The key is both characters. */
   readonly pairs: Readonly<Record<string, number>>;
+  /** How much the other forms of a letter differ from the drawn one, in per cent. With 0 there are none. */
+  readonly vary: number;
 };
-export const usualSpacing: Spacing = { even: true, space: 92, word: 240, kerning: true, sides: {}, pairs: {} };
+export const usualSpacing: Spacing = { even: true, space: 92, word: 240, kerning: true, sides: {}, pairs: {}, vary: 40 };
+
+/** One way to write a letter: its parts and how much room it takes. */
+export type Form = { readonly pieces: readonly Piece[]; readonly advance: number };
 
 export type Glyph = {
   readonly character: string;
@@ -31,6 +38,8 @@ export type Glyph = {
   readonly made: boolean;
   /** Letters of the same group are kerned alike. 0 is never kerned. */
   readonly group: number;
+  /** Other ways to write it. They take turns with this one. */
+  readonly forms?: readonly Form[];
 };
 export type Face = {
   readonly glyphs: ReadonlyMap<string, Glyph>;
@@ -51,8 +60,12 @@ export function automaticSides(outline: Outline, zone: Zone, spacing: Spacing): 
   return spacing.even ? bearingsOf(profileOf(outline), zone, spacing.space) : [spacing.space / 2, spacing.space / 2];
 }
 
+/** What a hand writes in ever new ways. A full stop may look the same every time. */
+const lively = /[\p{L}\p{Nd}]/u;
 /** Signs that stand alone. Pairs with them are not worth a correction. */
 const quiet = /[©®™°¹²³¼½¾±×÷−·•|^{}\\´`]/u;
+/** Ink of two forms stands at least this part of the space apart. */
+const least = 0.3;
 /** A kerning table reaches this far. Nobody draws that many shapes, but a file could hold them. */
 const mostGroups = 168;
 
@@ -78,29 +91,43 @@ export function together(pieces: readonly Piece[]): Outline {
 export function* casting(letters: Readonly<Record<string, Letter>>, spacing: Spacing, weight = 1, before?: Face, complete = true): Generator<void, Face> {
   const glyphs = new Map<string, Glyph>();
   const profiles: Profile[] = [];
+  /** How far each group reaches into the space beside it. Only needed when letters have several forms. */
+  const reaches: Reach[] = [];
   const names: string[] = [""];
   const groupOf = new Map<string, number>();
+  const placed = (pieces: readonly Piece[], { box }: Outline, left: number, right: number): Form => {
+    const shift = Math.round(left - box.left);
+    return { pieces: shift ? pieces.map((piece) => ({ ...piece, dx: piece.dx + shift })) : pieces, advance: Math.max(1, Math.round(box.right - box.left + left + right)) };
+  };
   const add = (character: string, { pieces, like }: Made, made: boolean) => {
     const whole = together(like ? [pieces[0]] : pieces);
     const zone = zoneOf(character);
-    const [autoLeft, autoRight] = automaticSides(whole, zone, spacing);
+    const automatic = automaticSides(whole, zone, spacing);
     const byHand = spacing.sides[character] ?? (like ? spacing.sides[like] : undefined);
-    const [left, right] = byHand ?? [autoLeft, autoRight];
+    const [left, right] = byHand ?? automatic;
+    const own: Standing = { profile: profileOf(whole), left, right };
+    // The letter itself changes from form to form, its accents do not.
+    const others =
+      spacing.vary > 0 && lively.test(character) && (like || pieces.length === 1)
+        ? otherForms.map((form) => {
+            const outline = varied(pieces[0].outline, like ?? character, form, spacing.vary);
+            const [otherLeft, otherRight] = automaticSides(outline, zone, spacing);
+            return { outline, profile: profileOf(outline), left: left + otherLeft - automatic[0], right: right + otherRight - automatic[1] };
+          })
+        : [];
     let group = like ? groupOf.get(like) : quiet.test(character) || profiles.length >= mostGroups ? 0 : undefined;
     if (group === undefined) {
-      profiles.push(profileOf(whole));
+      profiles.push(own.profile);
       names.push(character);
+      if (spacing.vary > 0) {
+        const drawn = edgesOf([own]);
+        reaches.push({ drawn, all: others.length ? edgesOf([own, ...others]) : drawn });
+      }
       group = profiles.length;
       groupOf.set(character, group);
     }
-    const shift = Math.round(left - whole.box.left);
-    glyphs.set(character, {
-      character,
-      pieces: shift ? pieces.map((piece) => ({ ...piece, dx: piece.dx + shift })) : pieces,
-      advance: Math.max(1, Math.round(whole.box.right - whole.box.left + left + right)),
-      made,
-      group,
-    });
+    const forms = others.length ? others.map((other) => placed([{ ...pieces[0], outline: other.outline }, ...pieces.slice(1)], other.outline, other.left, other.right)) : undefined;
+    glyphs.set(character, { character, ...placed(pieces, whole, left, right), made, group, forms });
   };
 
   for (const [character, letter] of Object.entries(letters)) {
@@ -141,6 +168,12 @@ export function* casting(letters: Readonly<Record<string, Letter>>, spacing: Spa
     }
   }
   const kerns = automatic.slice();
+  if (spacing.kerning && spacing.vary > 0) {
+    for (let first = 1; first < groups; first += 1) {
+      for (let second = 1; second < groups; second += 1) kerns[first * groups + second] = apart(automatic[first * groups + second], reaches[first - 1], reaches[second - 1], spacing.space * least);
+      if (first % 24 === 0) yield;
+    }
+  }
   for (const [pair, value] of Object.entries(spacing.pairs)) {
     const [first, second] = pair;
     const a = groupOf.get(first);
@@ -194,21 +227,26 @@ export function pairOf(face: Face, first: string, second: string): string | null
   return a && b ? a + b : null;
 }
 
-export type Placed = { readonly glyph: Glyph; readonly x: number; readonly kern: number; readonly index: number };
-/** Sets a line of text. Characters the font does not have are left out. */
-export function setLine(face: Face, text: string): { glyphs: Placed[]; width: number } {
+export type Placed = { readonly glyph: Glyph; readonly form: Form; readonly x: number; readonly kern: number; readonly index: number };
+/** Sets a line of text. Characters the font does not have are left out. With `turns` the forms of a letter take turns, as in other programs. */
+export function setLine(face: Face, text: string, turns = false): { glyphs: Placed[]; width: number } {
   const out: Placed[] = [];
   let x = 0;
   let before = "";
   let index = 0;
+  // Which form comes next. It goes on after one space and starts anew after anything else without forms.
+  let turn = 0;
   for (const character of text) {
     const glyph = face.glyphs.get(character);
     if (glyph) {
       const kern = before ? kernBetween(face, before, character) : 0;
       x += kern;
-      out.push({ glyph, x, kern, index });
-      x += glyph.advance;
+      const form = turns && turn && glyph.forms ? glyph.forms[turn - 1] : glyph;
+      out.push({ glyph, form, x, kern, index });
+      x += form.advance;
     }
+    if (glyph?.forms) turn = (turn + 1) % 3;
+    else if (character !== " " || before === " ") turn = 0;
     before = glyph ? character : "";
     index += 1;
   }

@@ -4,7 +4,7 @@ import { FileDown, ScanText } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { cast } from "@/engine/face";
 import { characters } from "@/engine/characters";
-import { openType } from "@/engine/fontfile";
+import { quickType } from "@/engine/fontfile";
 import { board, guides, type Letter, outlineOf } from "@/engine/letter";
 import { pathData } from "@/engine/vector";
 import { sample } from "@/hand/covers";
@@ -81,7 +81,7 @@ export function Paper() {
         },
       });
       const seconds = ((performance.now() - began) / 1000).toFixed(1);
-      await install(families.paper, openType(cast(found), families.paper), stop.signal);
+      await install(families.paper, quickType(cast(found), families.paper), stop.signal);
       setState({ kind: "read", seconds });
     } catch {
       if (!stop.signal.aborted) setState({ kind: "failed" });

@@ -11,7 +11,7 @@ body:has(.studio) {
 .studio {
   display: grid;
   grid-template: "bar bar bar" auto "pens field letters" minmax(0, 1fr) "line line line" auto / minmax(216px, 250px) minmax(0, 1fr) minmax(336px, 404px);
-  height: max(100dvh - 64px, 740px);
+  height: max(100dvh - 64px, 560px);
   background: var(--sheet);
 }
 .icon {
@@ -44,10 +44,6 @@ body:has(.studio) {
   border-block-end: 1px solid var(--rule);
   background: var(--ground);
 }
-/* More exact than language.css: this is always the visitor's own font. */
-.studio .bar .bar-name {
-  font-family: var(--hand);
-}
 .bar-name {
   flex: 0 1 auto;
   margin-inline-end: auto;
@@ -61,6 +57,7 @@ body:has(.studio) {
   border-block-end: 2px solid var(--guide);
   border-radius: 0;
   background: transparent;
+  font-family: "Working Hand", "House Hand", var(--sans);
   font-size: 2.125rem;
   text-overflow: ellipsis;
 }
@@ -102,8 +99,8 @@ body:has(.studio) {
   grid-area: pens;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 14px var(--side) 18px;
+  gap: 12px;
+  padding: 10px var(--side) 12px;
   border-inline-end: 1px solid var(--rule);
   background: var(--ground);
   overflow-y: auto;
@@ -147,8 +144,8 @@ body:has(.studio) {
   grid-template-columns: minmax(0, 1fr) 88px;
   align-items: center;
   gap: 2px 8px;
-  min-height: 54px;
-  padding: 4px 10px 4px 12px;
+  min-height: 50px;
+  padding: 2px 10px 2px 12px;
   cursor: pointer;
 }
 .pens-kinds input {
@@ -265,6 +262,16 @@ body:has(.studio) {
   stroke-dasharray: 2 5;
   vector-effect: non-scaling-stroke;
 }
+.field-sides[data-loose="true"] {
+  stroke: var(--pen);
+  stroke-width: 1.5px;
+}
+.field-grip {
+  fill: var(--sheet);
+  stroke: var(--pen);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
 .field-held {
   fill: none;
   stroke: var(--guide);
@@ -334,6 +341,9 @@ body:has(.studio) {
 }
 .field-foot > .btn {
   flex: none;
+}
+.field-live {
+  display: none;
 }
 
 /* Characters */
@@ -448,8 +458,11 @@ body:has(.studio) {
 .line-side {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px var(--side) 18px;
+  gap: 6px;
+  padding: 12px var(--side) 14px;
+}
+.line-side .dial > label {
+  line-height: 1.3;
 }
 .line-modes,
 .pens-tools {
@@ -460,7 +473,7 @@ body:has(.studio) {
 .line-modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  margin-block-end: 2px;
+  margin-block-end: 4px;
 }
 .line-modes button {
   min-height: 42px;
@@ -494,10 +507,11 @@ body:has(.studio) {
   resize: none;
   direction: ltr;
 }
-.studio .line-text textarea {
+.line-text textarea,
+.field-live {
   font-family: "Working Hand", "Ghost Hand", var(--sans);
 }
-.studio .line-text textarea[data-house="true"] {
+.line-text textarea[data-house="true"] {
   font-family: "House Hand", var(--sans);
 }
 .line-missing {
@@ -608,6 +622,33 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+
+/* Low windows: the dials of the band stand side by side, so that the field keeps its height. */
+@media (min-width: 1000px) and (max-height: 800px) {
+  .line[data-mode="text"] {
+    grid-template-columns: 26rem minmax(0, 1fr);
+  }
+  .line[data-mode="text"] .line-side {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 4px 24px;
+  }
+  .line[data-mode="text"] .line-modes {
+    grid-column: 1 / -1;
+  }
+  .line-text {
+    min-height: 136px;
+  }
+  .line-pairs,
+  .line-pair {
+    max-height: 34svh;
+  }
+  .field-foot {
+    min-height: 54px;
+    padding-block: 4px;
   }
 }
 
@@ -733,6 +774,25 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   .line-missing p {
     padding: 0;
   }
+  .field-note:empty {
+    display: none;
+  }
+  .field-live {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    padding: 0 12px;
+    border: 0;
+    overflow: hidden;
+    background: var(--field);
+    color: var(--on-field);
+    font-size: 1.75rem;
+    line-height: 46px;
+    white-space: nowrap;
+    text-align: left;
+    direction: ltr;
+  }
   .tabs {
     position: sticky;
     z-index: 12;
@@ -755,6 +815,22 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   .tabs [aria-pressed="true"] {
     border-block-start-color: var(--pen);
     color: var(--pen);
+  }
+}
+/* On a phone, the text and the space between its letters get the room for themselves, with the controls near the thumb. */
+@media (max-width: 700px) {
+  .studio:is([data-tab="text"], [data-tab="spacing"]) .field {
+    display: none;
+  }
+  .line-pairs {
+    max-height: 46svh;
+    border-block-end: 1.5px solid var(--field-line);
+  }
+  .line-pair {
+    order: 1;
+  }
+  .line-side {
+    order: 2;
   }
 }
 @media (max-width: 460px) {

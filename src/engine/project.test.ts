@@ -20,6 +20,11 @@ it("reads back exactly what it wrote", () => {
   expect(hasInk(emptyProject("One", ""))).toBe(false);
 });
 
+it("leaves the letters of older projects as they were drawn", () => {
+  const { vary: _vary, ...spacing } = usualSpacing;
+  expect(readProject(JSON.stringify({ ...JSON.parse(writeProject(project)), spacing })).spacing.vary).toBe(0);
+});
+
 it("leaves empty letters out", () => {
   expect(readProject(writeProject({ ...project, letters: { a, b: [] } })).letters).toEqual({ a });
 });
@@ -31,7 +36,7 @@ it("refuses what is not a project, and says so", () => {
     { letters: { a: [{ ...raw.letters.a[0], points: [1, "2", 0.5] }] } }, { letters: { a: [{ ...raw.letters.a[0], pen: "quill" }] } },
     { letters: { a: [{ ...raw.letters.a[0], width: 1e9 }] } }, { letters: { a: [{ shape: [[[1, 2, 3]]] }] } }, { letters: { a: [{ shape: [] }] } },
     { name: 5 }, { name: "x".repeat(41) }, { current: "ab" }, { current: " " }, { text: null },
-    { spacing: { ...usualSpacing, space: -1 } }, { spacing: { ...usualSpacing, sides: { a: [1] } } }, { spacing: { ...usualSpacing, pairs: { AV: "far" } } }, { spacing: 7 },
+    { spacing: { ...usualSpacing, space: -1 } }, { spacing: { ...usualSpacing, sides: { a: [1] } } }, { spacing: { ...usualSpacing, pairs: { AV: "far" } } }, { spacing: { ...usualSpacing, vary: 101 } }, { spacing: 7 },
   ]) expect(() => readProject(JSON.stringify({ ...raw, ...change })), JSON.stringify(change).slice(0, 80)).toThrow("not a FontLab project");
   for (const text of ["", "{}", "[]", "null", "GIF89a"]) expect(() => readProject(text)).toThrow("not a FontLab project");
   expect(() => readProject(JSON.stringify({ ...raw, version: 3 }))).toThrow("newer version");
@@ -45,7 +50,7 @@ const old = { name: "One", letters: { B: block }, space: 7, smooth: false };
 it("still opens projects of the first version", () => {
   const read = readProject(JSON.stringify({ ...old, current: "b", wordSpace: 720, bearings: { b: [0.5, 24] } }));
   expect(read).toMatchObject({ name: "One", current: "b" });
-  expect(read.spacing).toEqual({ even: false, kerning: false, space: 63, word: 720, sides: { b: [4.5, 216] }, pairs: {} });
+  expect(read.spacing).toEqual({ even: false, kerning: false, space: 63, word: 720, sides: { b: [4.5, 216] }, pairs: {}, vary: 0 });
   const outline = outlineOf(read.letters.B);
   expect(outline?.box).toEqual({ left: 180, bottom: 0, right: 450, top: 630 });
   expect(outline?.contours.map((contour) => doubleArea(flatten(contour)) / 2)).toEqual([270 * 630, -90 * 180]);

@@ -1,7 +1,7 @@
 import { type Font, parse } from "opentype.js";
 import { beforeAll, expect, it } from "vitest";
 import { cast, type Face, kernBetween, setLine, together } from "../face";
-import { openType, sourceOf, trueType } from "../fontfile";
+import { openType, quickType, sourceOf, trueType } from "../fontfile";
 import type { Letter } from "../letter";
 import { starter } from "../starter";
 import { flatten } from "../vector";
@@ -44,7 +44,9 @@ it("writes a font that another program reads completely", () => {
   expect(otf.unitsPerEm).toBe(1000);
   expect(otf.ascender).toBe(900);
   expect(otf.descender).toBe(-300);
-  expect(otf.glyphs.length).toBe(face.glyphs.size + 1);
+  // Two more forms for every letter that has them, and the box for characters that nobody drew.
+  const lively = [...face.glyphs.values()].filter((glyph) => glyph.forms).length;
+  expect(otf.glyphs.length).toBe(face.glyphs.size + 1 + 2 * lively);
   for (const [character, glyph] of face.glyphs) {
     expect(otf.charToGlyphIndex(character), character).toBeGreaterThan(0);
     expect(otf.charToGlyph(character).advanceWidth, character).toBe(glyph.advance);
@@ -74,6 +76,53 @@ it("writes the corrections between pairs", () => {
     expect(between(ttf, first, second), pair).toBe(kernBetween(face, first, second));
   }
   expect(between(otf, "T", "o")).toBeLessThan(-50);
+});
+
+type Covered = { format: 1; glyphs: number[] } | { format: 2; ranges: { start: number; end: number }[] };
+type Subtable = { coverage?: Covered; substitute?: number[]; backtrackCoverage?: Covered[]; inputCoverage?: Covered[]; lookaheadCoverage?: Covered[]; lookupRecords?: { sequenceIndex: number; lookupListIndex: number }[] };
+type Substitution = { features: { tag: string; feature: { lookupListIndexes: number[] } }[]; lookups: { lookupType: number; subtables: Subtable[] }[]; scripts: { tag: string }[] };
+
+/** What a program does with the feature calt, following the rules that opentype.js has read from the file. */
+function shaped(font: Font, text: string): number[] {
+  const gsub = (font.tables as unknown as { gsub: Substitution }).gsub;
+  const ids = [...text].map((character) => font.charToGlyphIndex(character));
+  const has = (covered: Covered | undefined, id: number) => covered !== undefined && (covered.format === 1 ? covered.glyphs.includes(id) : covered.ranges.some(({ start, end }) => id >= start && id <= end));
+  for (const { feature } of gsub.features.filter(({ tag }) => tag === "calt")) {
+    for (const lookup of feature.lookupListIndexes.map((index) => gsub.lookups[index])) {
+      expect(lookup.lookupType).toBe(6);
+      ids.forEach((_, at) => {
+        const rule = lookup.subtables.find(({ backtrackCoverage = [], inputCoverage = [] }) => has(inputCoverage[0], ids[at]) && backtrackCoverage.every((covered, back) => has(covered, ids[at - 1 - back])));
+        for (const { lookupListIndex } of rule?.lookupRecords ?? []) {
+          const [{ coverage, substitute = [] }] = gsub.lookups[lookupListIndex].subtables;
+          if (coverage?.format === 1) ids[at] = substitute[coverage.glyphs.indexOf(ids[at])];
+        }
+      });
+    }
+  }
+  return ids;
+}
+
+it("lets other programs take turns between the forms, as this page does", () => {
+  const { scripts, features } = (otf.tables as unknown as { gsub: Substitution }).gsub;
+  expect(scripts.map(({ tag }) => tag)).toEqual(["DFLT", "latn"]);
+  expect(features.map(({ tag }) => tag)).toEqual(["calt"]);
+  for (const text of ["banana", "to go, so", "Aaaa  aé", "7 of 100"]) {
+    const { glyphs } = setLine(face, text, true);
+    for (const font of [otf, ttf]) {
+      shaped(font, text).forEach((id, at) => {
+        const written = font.glyphs.get(id);
+        const { form } = glyphs[at];
+        expect(written.advanceWidth, `${text} ${at}`).toBe(form.advance);
+        if (form.pieces.length) expect(Math.abs((written.getBoundingBox().y2 ?? 0) - together(form.pieces).box.top), `${text} ${at}`).toBeLessThan(3);
+      });
+    }
+  }
+  expect(new Set(shaped(otf, "eee")).size).toBe(3);
+  // The font for the page itself is lighter: only what was drawn comes in three forms.
+  const quick = parse(quickType(face, "Quick").buffer);
+  expect(new Set(shaped(quick, "eee")).size).toBe(3);
+  expect(new Set(shaped(quick, "ééé")).size).toBe(1);
+  expect(quick.glyphs.length).toBeLessThan(otf.glyphs.length - 200);
 });
 
 it("names the font for people and for old programs", () => {

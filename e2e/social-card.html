@@ -26,16 +26,17 @@
   }
   .card-words {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 46px;
-    padding-inline-start: 60px;
   }
+  /* The padding holds the tails of the last line, which reach below their line box. */
   .card-text {
+    position: absolute;
+    inset-inline-start: 60px;
+    top: 0;
     display: flex;
     flex-direction: column;
     width: 604px;
-    height: 438px;
+    height: 486px;
+    padding-block-end: 46px;
   }
   .card-text .hand {
     margin-block-start: auto;
@@ -54,10 +55,12 @@
     line-height: 1.12;
   }
   .card-name {
+    position: absolute;
+    inset-inline-start: 60px;
+    top: 508px;
     display: flex;
     align-items: center;
     gap: 20px;
-    padding-block-start: 14px;
   }
   .card-name img {
     width: 74px;

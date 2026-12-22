@@ -3,7 +3,7 @@
 // into a font and swaps it into every line that is set in the hand.
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { casting, type Face, usualSpacing } from "@/engine/face";
-import { openType } from "@/engine/fontfile";
+import { quickType } from "@/engine/fontfile";
 import { type Letter, outlineOf } from "@/engine/letter";
 import { inSlices, unlessStopped } from "@/engine/slices";
 import { starter } from "@/engine/starter";
@@ -117,7 +117,7 @@ export function HandsProvider({ children }: { children: ReactNode }) {
     inSlices(casting(letters, usualSpacing, 1, last.current), { signal: stop.signal, budget: 12 })
       .then(async (face) => {
         last.current = face;
-        await install(families.own, openType(face, families.own), stop.signal);
+        await install(families.own, quickType(face, families.own), stop.signal);
         quit = reveal(first);
       })
       .catch(unlessStopped);

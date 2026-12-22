@@ -7,6 +7,8 @@ export function Modal({ title, className = "", onClose, children }: { title: str
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
+  // A drag that begins inside and ends outside is no wish to close.
+  const outside = useRef(false);
   useEffect(() => {
     const element = dialog.current;
     const from = document.activeElement;
@@ -28,8 +30,11 @@ export function Modal({ title, className = "", onClose, children }: { title: str
         event.preventDefault();
         onClose();
       }}
+      onPointerDown={(event) => {
+        outside.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (outside.current && event.target === event.currentTarget) onClose();
       }}
     >
       <div className="modal-sheet">

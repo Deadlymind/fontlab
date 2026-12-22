@@ -76,6 +76,13 @@ export function spacedText(text: string, known: { has: (character: string) => bo
   return /\S\S/u.test(tidy) || !drawn.length ? tidy : (drawn.length < 3 ? [...drawn, ...drawn, ...drawn] : drawn).join("");
 }
 
+/** A piece of a text that shows a character at work: it begins with the first word that has it. */
+export function fromWordWith(text: string, character: string): string {
+  const tidy = text.replace(/\s+/g, " ").trim();
+  const at = tidy.indexOf(character);
+  return at < 0 ? tidy : tidy.slice(tidy.lastIndexOf(" ", at) + 1);
+}
+
 /** How high and low a character usually reaches, taken from the house alphabet. */
 export function usualHeight(character: string): { bottom: number; top: number } {
   const house = starter();

@@ -11,7 +11,7 @@ import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Menu } from "./Menu";
 import { useDesk, type View } from "./useDesk";
-import { drawnCount, isDrawn, type Work } from "./work";
+import { drawnCount, fromWordWith, isDrawn, type Work } from "./work";
 
 /** What the field shows: as much as can be drawn on, up to the accents of capitals. */
 export const fieldView: Box = { left: -100, bottom: -300, right: 1100, top: 900 };
@@ -83,6 +83,8 @@ export function Field({ onTrace }: { onTrace: () => void }) {
     [letter, picked],
   );
   const empty = drawnCount(work) === 0;
+  // The lines beside the letter can be dragged while nothing is being drawn.
+  const grips = useMemo(() => (tool === "move" && drawn && around && view.guides ? [around.left, around.right] : undefined), [tool, drawn, around, view.guides]);
 
   return (
     <section className="field" aria-label={t("Drawing board")} data-guides={view.guides}>
@@ -99,11 +101,16 @@ export function Field({ onTrace }: { onTrace: () => void }) {
           onStroke={desk.add}
           onPick={desk.pick}
           onMove={(dx, dy) => desk.nudge(dx, dy)}
+          grips={grips}
+          onGrip={(which, dx) => (which ? desk.moveSide(1, dx) : desk.moveSide(0, -dx))}
           under={
             <>
-              {around && view.guides ? <path className="field-sides" d={`M${around.left} ${-guides.ascender}V${-guides.descender}M${around.right} ${-guides.ascender}V${-guides.descender}`} /> : null}
+              {around && view.guides ? <path className="field-sides" data-loose={grips !== undefined} d={`M${around.left} ${-guides.ascender}V${-guides.descender}M${around.right} ${-guides.ascender}V${-guides.descender}`} /> : null}
               {around && view.neighbours ? around.others.map(({ x, path }) => <path key={x} className="field-other" d={path} transform={`translate(${x} 0)`} />) : null}
               {model ? <path className="field-model" d={model} /> : null}
+              {grips?.map((x, side) => (
+                <path key={side} className="field-grip" d={`M${x - 13} 0L${x} -13L${x + 13} 0L${x} 13Z`} />
+              ))}
             </>
           }
           over={held.length ? held.map((line, at) => <path key={at} className="field-held" d={line} />) : null}
@@ -161,7 +168,15 @@ export function Field({ onTrace }: { onTrace: () => void }) {
             </>
           ) : null}
           {empty ? <span>Draw over the pale letter or in your own way.</span> : null}
+          {tool === "move" && drawn && !untouched ? <span className="field-more">{grips ? "Drag a stroke, or a dotted line to change the space beside the letter." : "Drag a stroke to move it."}</span> : null}
         </div>
+        {/* On small screens the blue band is a tab away, so a piece of it stands here. */}
+        {untouched || empty ? null : (
+          <button type="button" className="field-live" translate="no" data-user-content="" onClick={() => desk.setTab("text")}>
+            <span className="sr-only">{t("Preview text")}: </span>
+            {fromWordWith(work.text, current)}
+          </button>
+        )}
         {untouched ? (
           <button type="button" className="btn" onClick={desk.startBlank}>
             Start your own

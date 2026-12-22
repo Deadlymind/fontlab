@@ -123,7 +123,7 @@ export function cffTable(glyphs: readonly FontGlyph[], names: Names, box: Box): 
   });
 
   // The first 391 strings are the same in every font; ours follow.
-  const strings = [names.full, names.family, names.style, ...glyphs.slice(1).map((glyph) => glyphName(glyph.code))];
+  const strings = [names.full, names.family, names.style, ...glyphs.slice(1).map(({ code, form }) => glyphName(code) + (form ? `.alt${form}` : ""))];
   const latin = (text: string) => new Bytes().text(text).done();
   const nameIndex = index([latin(names.postScript)]);
   const stringIndex = index(strings.map(latin));

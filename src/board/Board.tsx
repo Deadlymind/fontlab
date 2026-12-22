@@ -25,6 +25,9 @@ type Props = {
   /** With the tool "move": the part that was touched, or -1. */
   onPick?: (part: number, more: boolean) => void;
   onMove?: (dx: number, dy: number) => void;
+  /** With the tool "move": upright lines beside the letter that can be dragged, by their place. */
+  grips?: readonly number[];
+  onGrip?: (which: number, dx: number) => void;
   /** SVG under and over the ink. y points down, as in every SVG: font units times -1. */
   under?: ReactNode;
   over?: ReactNode;
@@ -34,7 +37,7 @@ type Props = {
 
 /** What the arrow keys do on the board, for people who come here with the keyboard. */
 export const boardHelp = (tool: Tool): string =>
-  tool === "move" ? t("Click a stroke to pick it up. Arrow keys move it, with Shift in larger steps.") : t("Arrow keys move the brush. Hold Shift for larger steps. Space draws.");
+  tool === "move" ? t("Arrow keys move the letter or the strokes you picked, with Shift in larger steps.") : t("Arrow keys move the brush. Hold Shift for larger steps. Space draws.");
 
 const ways: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -49,7 +52,7 @@ function tipShape({ pen, width, angle }: Pen, tool: Tool): string {
   return `M${at(-long, -thick)}L${at(long, -thick)}A${thick} ${thick} 0 0 1 ${at(long, thick)}L${at(-long, thick)}A${thick} ${thick} 0 0 1 ${at(-long, -thick)}Z`;
 }
 
-export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPick, onMove, under, over, children, className = "" }: Props) {
+export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPick, onMove, grips, onGrip, under, over, children, className = "" }: Props) {
   useLocale();
   const help = useId();
   const svg = useRef<SVGSVGElement>(null);
@@ -58,7 +61,7 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
   const tip = useRef<SVGPathElement>(null);
   const frame = useRef(0);
   const drawing = useRef<{ ink: Wet; pointer: number | null } | null>(null);
-  const moving = useRef<{ pointer: number; x: number; y: number } | null>(null);
+  const moving = useRef<{ pointer: number; x: number; y: number; grip: number } | null>(null);
   // The crosshair of the arrow keys, once they are used.
   const [cursor, setCursor] = useState<{ x: number; y: number; down: boolean } | null>(null);
 
@@ -71,6 +74,13 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
     if (!matrix) return null;
     const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
     return { x: within(x, view.left, view.right), y: within(-y, view.bottom, view.top) };
+  };
+  /** What a pointer touches with the tool "move": a part of the letter, or one of the lines beside it. */
+  const touched = (at: { x: number; y: number }, finger: boolean): { part: number; grip: number } => {
+    const part = partAt(letter, at.x, at.y, finger ? 34 : 14);
+    // As wide as a fingertip or the tip of an arrow, whatever size the board has.
+    const reach = (finger ? 22 : 8) / (svg.current?.getScreenCTM()?.a || 1);
+    return { part, grip: part < 0 && grips ? grips.findIndex((x) => Math.abs(x - at.x) < reach) : -1 };
   };
   const show = () => {
     frame.current = 0;
@@ -116,8 +126,9 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
     event.currentTarget.setPointerCapture(event.pointerId);
     setCursor(null);
     if (tool === "move") {
-      onPick?.(partAt(letter, at.x, at.y, event.pointerType === "touch" ? 34 : 14), event.shiftKey);
-      moving.current = { pointer: event.pointerId, ...at };
+      const { part, grip } = touched(at, event.pointerType === "touch");
+      if (grip < 0) onPick?.(part, event.shiftKey);
+      moving.current = { pointer: event.pointerId, ...at, grip };
       return;
     }
     begin(event.pointerId).add({ ...at, time: event.timeStamp, pressure: event.pointerType === "pen" && event.pressure ? event.pressure : null });
@@ -135,9 +146,11 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
       const [dx, dy] = [Math.round(at.x - drag.x), Math.round(at.y - drag.y)];
       if (!dx && !dy) return;
       moving.current = { ...drag, x: drag.x + dx, y: drag.y + dy };
-      onMove?.(dx, dy);
+      if (drag.grip < 0) onMove?.(dx, dy);
+      else if (dx) onGrip?.(drag.grip, dx);
       return;
     }
+    if (tool === "move" && grips) event.currentTarget.dataset.grip = String(touched(at, false).grip >= 0);
     const now = drawing.current;
     if (!now || now.pointer !== event.pointerId) return;
     // Fast hands: the browser keeps the points between two frames.

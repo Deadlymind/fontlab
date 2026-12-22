@@ -162,6 +162,12 @@
   align-items: center;
   gap: 14px 30px;
 }
+/* Where the row breaks, the button that goes on comes first. */
+@media (max-width: 900px) {
+  .missing-go .btn {
+    order: -1;
+  }
+}
 @media (max-width: 700px) {
   .missing {
     display: flex;
@@ -212,7 +218,6 @@
     padding: 22px var(--edge) 0;
   }
   .missing-go .btn {
-    order: -1;
     width: 100%;
   }
 }
@@ -328,9 +333,9 @@
   align-items: center;
   gap: 40px clamp(28px, 5.4vw, 88px);
   padding: clamp(72px, 10vw, 150px) var(--side);
+  background: var(--sheet);
 }
 .contours-sheet {
-  background-color: var(--sheet);
   background-image: linear-gradient(to right, var(--rule) 1px, transparent 1px), linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
   background-size: calc(100% / 24) calc(100% / 24);
   border: 1px solid var(--rule);
@@ -413,7 +418,6 @@
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 36px clamp(28px, 5vw, 80px);
   padding: clamp(64px, 9vw, 128px) var(--side);
-  background: var(--sheet);
 }
 .paper-frame {
   position: sticky;
@@ -473,7 +477,7 @@
 }
 .sheet-box {
   width: 100%;
-  background: var(--ground);
+  background: var(--sheet);
 }
 .sheet-box text {
   fill: var(--muted);
@@ -561,6 +565,63 @@
 @media (max-width: 860px) {
   .whites-text {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Three forms that take turns, on lines that run through the whole page */
+.turns {
+  padding-block: clamp(56px, 7vw, 104px) clamp(72px, 9vw, 132px);
+  background: var(--sheet);
+}
+.turns-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.24em;
+  padding-inline: var(--side);
+  direction: ltr;
+  font-size: min(calc((100vw - 2 * var(--side)) / 7.5), 11rem);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(0.32em - 1.5px),
+    var(--rule) calc(0.32em - 1.5px) 0.32em,
+    transparent 0.32em calc(0.79em - 1px),
+    var(--guide) calc(0.79em - 1px) calc(0.79em + 1px),
+    transparent calc(0.79em + 1px) 1.08em
+  );
+}
+.turns-words svg {
+  flex: none;
+  max-width: 100%;
+  overflow: visible;
+}
+.turns-0 {
+  fill: var(--ink);
+}
+.turns-1 {
+  fill: var(--pen);
+}
+.turns-2 {
+  fill: var(--guide);
+}
+.turns-text {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5.4fr);
+  gap: 20px clamp(28px, 5.4vw, 88px);
+  margin-block-start: clamp(28px, 4vw, 60px);
+  padding-inline: var(--side);
+}
+.turns-text > div {
+  display: grid;
+  gap: 22px;
+}
+@media (max-width: 860px) {
+  .turns-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .turns-words {
+    font-size: calc((100vw - 2 * var(--side)) / 5.1);
   }
 }
 

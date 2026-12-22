@@ -7,8 +7,18 @@ import { Bytes } from "./bytes";
 import { cffTable } from "./cff";
 import { glyfTables } from "./glyf";
 import { gposTable } from "./kerning";
+import { gsubTable } from "./turns";
 
-export type FontGlyph = { readonly code: number; readonly pieces: readonly Piece[]; readonly advance: number; readonly group: number };
+export type FontGlyph = {
+  readonly code: number;
+  readonly pieces: readonly Piece[];
+  readonly advance: number;
+  readonly group: number;
+  /** The second and third way to write it. */
+  readonly forms?: readonly { readonly pieces: readonly Piece[]; readonly advance: number }[];
+  /** 1 or 2 for a glyph that is such another form. No character leads to it directly. */
+  readonly form?: number;
+};
 export type FontStyle = { readonly name: string; readonly weight: number };
 export const styles = { light: { name: "Light", weight: 300 }, regular: { name: "Regular", weight: 400 }, bold: { name: "Bold", weight: 700 } } as const;
 
@@ -79,8 +89,8 @@ function nameTable(family: string, style: string): Uint8Array {
 function cmapTable(glyphs: readonly FontGlyph[]): Uint8Array {
   // Codes that follow each other also have glyphs that follow each other.
   const runs: { first: number; last: number; glyph: number }[] = [];
-  glyphs.forEach(({ code }, id) => {
-    if (!id) return;
+  glyphs.forEach(({ code, form }, id) => {
+    if (!id || form) return;
     const run = runs[runs.length - 1];
     if (run && run.last === code - 1) run.last = code;
     else runs.push({ first: code, last: code, glyph: id });
@@ -112,7 +122,9 @@ export function tablesOf(source: FontSource, kind: "otf" | "ttf"): Table[] {
   const family = source.family.trim() || "My Hand";
   const sorted = [...source.glyphs].sort((a, b) => a.code - b.code);
   const box = boxOf(notdef);
-  const glyphs: FontGlyph[] = [{ code: 0, pieces: box ? [{ outline: { contours: notdef, box }, dx: 0, dy: 0 }] : [], advance: 500, group: 0 }, ...sorted];
+  const lively = sorted.filter((glyph) => glyph.forms?.length === 2);
+  const others = [1, 2].flatMap((form) => lively.flatMap(({ code, group, forms = [] }): FontGlyph[] => [{ ...forms[form - 1], code, group, form }]));
+  const glyphs: FontGlyph[] = [{ code: 0, pieces: box ? [{ outline: { contours: notdef, box }, dx: 0, dy: 0 }] : [], advance: 500, group: 0 }, ...sorted, ...others];
   const boxes = glyphs.map(boxOfGlyph);
   const whole: Box = { left: 0, bottom: 0, right: 0, top: 0 };
   const right = { advance: 0, bearing: Number.POSITIVE_INFINITY, extent: 0, left: Number.POSITIVE_INFINITY };
@@ -155,7 +167,7 @@ export function tablesOf(source: FontSource, kind: "otf" | "ttf"): Table[] {
   os2.u16((bold ? 32 : style.weight === 400 ? 64 : 0) | 128, Math.min(0xffff, codes[0] ?? 32), Math.min(0xffff, codes[codes.length - 1] ?? 32));
   os2.u16(metrics.ascender, metrics.descender, 0, Math.max(metrics.ascender, whole.top), Math.max(-metrics.descender, -whole.bottom));
   os2.u32((some(0x41, 0x7a) ? 1 : 0) | (some(0x10c, 0x17e) ? 2 : 0) | (some(0x11e, 0x11f) ? 16 : 0) | (some(0x1ea0, 0x1ef9) ? 256 : 0), 0);
-  os2.u16(metrics.small, metrics.capital, 0, 32, 2);
+  os2.u16(metrics.small, metrics.capital, 0, 32, lively.length ? 3 : 2);
 
   const names = { postScript: postScriptName(family, style.name), full: `${plainName(family) || "My Hand"} ${style.name}`, family: plainName(family) || "My Hand", style: style.name };
   const tables: Table[] = [
@@ -173,6 +185,11 @@ export function tablesOf(source: FontSource, kind: "otf" | "ttf"): Table[] {
     tables.push({ tag: "glyf", bytes: glyf }, { tag: "loca", bytes: loca }, { tag: "maxp", bytes: new Bytes().u32(0x00010000).u16(glyphs.length, maxPoints, maxContours, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0).done() });
   }
   if (source.kerns && source.groups && source.kerns.some(Boolean)) tables.push({ tag: "GPOS", bytes: gposTable(glyphs, source.kerns, source.groups) });
+  if (lively.length) {
+    const ids = glyphs.map((_, id) => id);
+    const form = (which: number) => ids.filter((id) => glyphs[id].form === which);
+    tables.push({ tag: "GSUB", bytes: gsubTable([ids.filter((id) => glyphs[id].forms?.length === 2), form(1), form(2)], ids.find((id) => id && glyphs[id].code === 32) ?? 0) });
+  }
   if (source.tint) {
     // Every glyph is its own only layer, in the only colour there is.
     const inked = glyphs.map((_, id) => id).filter((id) => glyphs[id].pieces.length);

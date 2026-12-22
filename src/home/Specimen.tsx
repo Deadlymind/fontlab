@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Dial } from "@/board/Dial";
 import { casting, onlyFor, usualSpacing } from "@/engine/face";
-import { openType } from "@/engine/fontfile";
+import { quickType } from "@/engine/fontfile";
 import { outlineOf } from "@/engine/letter";
 import { inSlices, unlessStopped } from "@/engine/slices";
 import { pathData } from "@/engine/vector";
@@ -34,7 +34,7 @@ export function Specimen() {
     }
     const stop = new AbortController();
     inSlices(casting(onlyFor(texts, letters), usualSpacing, weight / 100), { signal: stop.signal, budget: 14 })
-      .then((face) => install(families.weight, openType(face, families.weight), stop.signal))
+      .then((face) => install(families.weight, quickType(face, families.weight), stop.signal))
       .catch(unlessStopped);
     return () => stop.abort();
   }, [weight, letters, texts]);

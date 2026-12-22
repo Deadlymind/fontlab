@@ -128,9 +128,11 @@ export function PaperDialog({ photo, onClose, onSingle }: { photo: File | null; 
                       <p className="paper-wrong">
                         {state.marks === null
                           ? t("This file is not a picture that your browser can open.")
-                          : state.marks > 3
-                            ? t("The marks are there, but the pattern between them is not readable. Take the photo closer and sharper.")
-                            : plural(state.marks, "Only {count} of the 4 corner marks is visible. Lay the sheet flat, get all of it into the picture and avoid your own shadow.", "Only {count} of the 4 corner marks are visible. Lay the sheet flat, get all of it into the picture and avoid your own shadow.")}
+                          : state.marks === 0
+                            ? t("None of the 4 corner marks is visible. Lay the sheet flat, get all of it into the picture and avoid your own shadow.")
+                            : state.marks > 3
+                              ? t("The marks are there, but the pattern between them is not readable. Take the photo closer and sharper.")
+                              : plural(state.marks, "Only {count} of the 4 corner marks is visible. Lay the sheet flat, get all of it into the picture and avoid your own shadow.", "Only {count} of the 4 corner marks are visible. Lay the sheet flat, get all of it into the picture and avoid your own shadow.")}
                       </p>
                       {state.marks === null ? null : (
                         <button type="button" className="btn" onClick={() => onSingle(shown.file)}>

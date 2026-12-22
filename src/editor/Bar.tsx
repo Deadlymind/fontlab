@@ -1,6 +1,6 @@
 "use client";
 // The top row: the name of the font, its files, and the download, always in the same place.
-import { ChevronDown, Download, FilePlus2, FolderOpen, History, ScanText, Save, Shapes } from "lucide-react";
+import { ChevronDown, Download, FilePlus2, Folder, FolderOpen, History, ScanText, Save, Shapes } from "lucide-react";
 import { useState } from "react";
 import { longestName } from "@/engine/project";
 import { plural, t } from "@/i18n";
@@ -16,6 +16,7 @@ export function useDownload(): { busy: string | null; download: (format: Format)
   const { work, live } = useDesk();
   const [busy, setBusy] = useState<string | null>(null);
   const download = async (format: Format) => {
+    if (busy) return;
     if (!drawnCount(work)) {
       toast.error(t("Draw a character before exporting."), { id: "saved" });
       return;
@@ -53,6 +54,7 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
         className="bar-name hand"
         value={work.name}
         aria-label={t("Font family")}
+        translate="no"
         maxLength={longestName}
         placeholder={t("My Hand")}
         spellCheck={false}
@@ -71,7 +73,7 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
           className="plain bar-file"
           button={
             <>
-              <Shapes size={20} aria-hidden="true" />
+              <Folder size={20} aria-hidden="true" />
               <span>Project</span>
             </>
           }
