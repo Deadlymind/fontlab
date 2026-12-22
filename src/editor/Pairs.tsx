@@ -9,7 +9,7 @@ import { whiteBetween } from "@/engine/white";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./useDesk";
-import { withPair } from "./work";
+import { isDrawn, spacedText, withPair } from "./work";
 
 const within = (value: number) => Math.min(limits.kern[1], Math.max(limits.kern[0], Math.round(value)));
 export const signed = (value: number) => (value > 0 ? `+${value}` : String(value).replace("-", "\u2212"));
@@ -29,8 +29,7 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   }, []);
 
   const lines = useMemo(() => {
-    const text = [...work.text].filter((character) => character === "\n" || face.glyphs.has(character)).join("");
-    return wrapped(face, text, size, room)
+    return wrapped(face, spacedText(work.text, face.glyphs, Object.keys(work.letters).filter((character) => isDrawn(work.letters[character]))), size, room)
       .filter(Boolean)
       .map((line) => {
         const { glyphs, width } = setLine(face, line);
@@ -47,7 +46,7 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
           }),
         };
       });
-  }, [face, work.text, work.spacing.space, size, room]);
+  }, [face, work.text, work.letters, work.spacing.space, size, room]);
 
   const set = (pair: string, value: number) => change((now) => withPair(now, pair, within(value)), `pair ${pair}`);
   const kernNow = (pair: string) => work.spacing.pairs[pair] ?? kernBetween(face, pair[0], [...pair].at(-1) ?? "");

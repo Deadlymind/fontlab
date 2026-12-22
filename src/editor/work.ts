@@ -63,6 +63,19 @@ export function missingIn(text: string, known: { has: (character: string) => boo
   return [...new Set(text.replace(/\s/g, ""))].filter((character) => !known.has(character));
 }
 
+/**
+ * The text for looking at pairs. Where a character is missing there is a space, so that only true neighbours
+ * stand side by side. When no two drawn letters meet in the text, they stand in a row of their own.
+ */
+export function spacedText(text: string, known: { has: (character: string) => boolean }, drawn: readonly string[]): string {
+  const tidy = [...text]
+    .map((character) => (character === "\n" || known.has(character) ? character : " "))
+    .join("")
+    .replace(/ {2,}/g, " ")
+    .trim();
+  return /\S\S/u.test(tidy) || !drawn.length ? tidy : (drawn.length < 3 ? [...drawn, ...drawn, ...drawn] : drawn).join("");
+}
+
 /** How high and low a character usually reaches, taken from the house alphabet. */
 export function usualHeight(character: string): { bottom: number; top: number } {
   const house = starter();

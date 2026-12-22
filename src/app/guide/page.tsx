@@ -43,8 +43,7 @@ function Heights() {
 
 export default function Page() {
   return (
-    <Leaf title="How it works" lead="Draw 87 characters, on screen or on paper. FontLab looks after the outlines, the spacing, the accents and the file.">
-      <Heights />
+    <Leaf title="How it works" lead="Draw 87 characters, on screen or on paper. FontLab looks after the outlines, the spacing, the accents and the file." figure={<Heights />}>
       <Row title="Draw">
         <p>Pick a letter and draw it as you would write it. Several strokes are fine. The first letters go fastest in groups that share a movement: o, c, e and a, then n, h, m and u.</p>
         <p>The nib is only laid on afterwards. You can change width, angle and smoothing of a letter you have already drawn, or give the whole alphabet another pen.</p>

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { characters } from "@/engine/characters";
 import type { Stroke } from "@/engine/letter";
 import { starter } from "@/engine/starter";
-import { allCharacters, changedLetter, drawnCount, isDrawn, missingIn, ownWork, sampleWork, usualHeight, withLetter, withLetters, without, withPair, withPen, withSides, withSpacing } from "./work";
+import { allCharacters, changedLetter, drawnCount, isDrawn, missingIn, ownWork, sampleWork, spacedText, usualHeight, withLetter, withLetters, without, withPair, withPen, withSides, withSpacing } from "./work";
 
 const house = starter();
 const sample = sampleWork("Sample", "Hello");
@@ -29,6 +29,15 @@ it("keeps an added character in the list while it is empty", () => {
   expect(allCharacters(more).slice(87)).toEqual(["ß", "é"]);
   expect(allCharacters(own)).toBe(characters);
   expect(allCharacters(without(more, "ß")).slice(87)).toEqual(["é"]);
+});
+
+it("shows only true neighbours for spacing, and drawn letters alone when none meet", () => {
+  const known = new Set(["b", "x", " ", "o"]);
+  expect(spacedText("box, box", known, ["b", "o", "x"])).toBe("box box");
+  expect(spacedText("bax ob", known, ["b", "o", "x"])).toBe("b x ob");
+  expect(spacedText("a big axe", known, ["b", "x"])).toBe("bxbxbx");
+  expect(spacedText("a cat", new Set(["a"]), ["a"])).toBe("aaa");
+  expect(spacedText("a cat", new Set(), [])).toBe("");
 });
 
 it("sets and resets spacing by hand", () => {

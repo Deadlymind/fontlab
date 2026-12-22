@@ -32,6 +32,10 @@ type Props = {
   className?: string;
 };
 
+/** What the arrow keys do on the board, for people who come here with the keyboard. */
+export const boardHelp = (tool: Tool): string =>
+  tool === "move" ? t("Click a stroke to pick it up. Arrow keys move it, with Shift in larger steps.") : t("Arrow keys move the brush. Hold Shift for larger steps. Space draws.");
+
 const ways: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -228,7 +232,7 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
       </svg>
       {children}
       <p id={help} className="board-help">
-        {tool === "move" ? t("Click a stroke to pick it up. Arrow keys move it, with Shift in larger steps.") : t("Arrow keys move the brush. Hold Shift for larger steps. Space draws.")}
+        {boardHelp(tool)}
       </p>
       <span className="sr-only" role="status">
         {cursor ? (cursor.down ? t("Pen down") : t("Pen up")) : ""}

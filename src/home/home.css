@@ -88,6 +88,16 @@
 .word-slot.is-drawn:not(:hover, :focus-visible) {
   outline-color: transparent;
 }
+/* On the free line under the word, beside the box and never over it. */
+.word-slot .board-help {
+  inset-block: auto 4px;
+  inset-inline: auto;
+  left: calc(100% + 12px);
+  max-width: min(40rem, 48vw);
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}
 .word-hint {
   position: absolute;
   inset-block-start: 12px;
@@ -174,6 +184,11 @@
   }
   .word-run {
     left: calc(50vw - (var(--gap) + 0.31) * 1em);
+  }
+  .word-slot .board-help {
+    left: 0;
+    max-width: 100%;
+    padding: 4px 14px;
   }
   .missing-tools {
     padding: 8px var(--edge) 0;
@@ -288,11 +303,12 @@
   .poster {
     min-height: min(88svh, 150vw);
   }
+  /* On a narrow poster it stands above the title instead of behind it. */
   .poster-star {
-    right: -16vw;
+    right: -5vw;
     bottom: auto;
-    top: -3%;
-    height: 74%;
+    top: 0;
+    height: 46%;
   }
 }
 

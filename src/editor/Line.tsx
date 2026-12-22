@@ -10,7 +10,7 @@ import { plural, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Pairs, signed } from "./Pairs";
 import { useDesk } from "./useDesk";
-import { isDrawn, missingIn, withPair, withSides, withSpacing } from "./work";
+import { drawnCount, isDrawn, missingIn, withPair, withSides, withSpacing } from "./work";
 
 export function Line() {
   useLocale();
@@ -84,7 +84,10 @@ export function Line() {
         </div>
       ) : (
         <>
-          <div className="line-pairs">{live ? <Pairs face={live.face} size={Math.max(96, size)} picked={pair} onPick={setPair} /> : null}</div>
+          <div className="line-pairs">
+            {drawnCount(work) ? null : <p>Draw a letter first. The space around it shows here.</p>}
+            {live && drawnCount(work) ? <Pairs face={live.face} size={Math.max(96, size)} picked={pair} onPick={setPair} /> : null}
+          </div>
           <div className="line-pair">
             <label className="switch">
               <input type="checkbox" checked={spacing.kerning} onChange={(event) => change((now) => withSpacing(now, { kerning: event.currentTarget.checked }))} />

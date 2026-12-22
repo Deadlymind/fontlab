@@ -2,13 +2,14 @@ import type { ReactNode } from "react";
 import "./leaf.css";
 
 /** A page of the exercise book: headings in the margin, a red line, the text. */
-export function Leaf({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
+export function Leaf({ title, lead, figure, children }: { title: string; lead?: string; figure?: ReactNode; children: ReactNode }) {
   return (
     <article className="leaf">
       <header className="leaf-head">
         <h1 className="hand">{title}</h1>
         {lead ? <p className="lead">{lead}</p> : null}
       </header>
+      {figure}
       <div className="leaf-rows">{children}</div>
     </article>
   );

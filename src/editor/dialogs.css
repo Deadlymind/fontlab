@@ -173,11 +173,13 @@
 }
 .paper-seen {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
+  align-items: start;
+  gap: 18px;
 }
 .paper-seen > svg {
   width: 100%;
-  max-height: 46svh;
+  max-height: 40svh;
   background: var(--ground);
 }
 .paper-seen circle {

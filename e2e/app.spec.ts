@@ -58,6 +58,73 @@ test("the front page is set in the letter that a visitor draws", async ({ page }
   expect(problems).toEqual([]);
 });
 
+test("every section of the front page shows something real", async ({ page }) => {
+  const problems = watch(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await settle(page);
+  const near = async (section: string, name: string) => {
+    await page.locator(section).evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+    await settle(page, 300);
+    await shoot(page, name);
+  };
+  await near(".falls", "section-sizes");
+  await near(".poster", "section-poster");
+  await page.locator(".contours").getByRole("button", { name: /^The nib follows them/ }).click();
+  await near(".contours", "section-ink");
+  await page.locator(".contours").getByRole("slider", { name: "Stage" }).fill("100");
+  await expect(page.locator(".contours [aria-current] strong")).toHaveText(/^\d+ points are enough\.$/);
+  await near(".contours", "section-outline");
+
+  await near(".whites", "section-whites");
+  const wide = await page.locator(".whites svg").first().boundingBox();
+  await page.locator(".whites").getByRole("spinbutton", { name: "White between letters" }).fill("180");
+  await expect.poll(async () => (await page.locator(".whites svg").first().boundingBox())?.width).toBeGreaterThan((wide?.width ?? 0) + 20);
+
+  await page.locator(".paper").getByRole("button", { name: "Read this photo" }).click();
+  await expect(page.locator(".paper [role=status]")).toHaveText(/^87 letters read in [\d.]+ seconds\.$/, { timeout: 40_000 });
+  await page.waitForTimeout(1400);
+  await near(".paper", "section-paper");
+  await page.getByRole("button", { name: "Open this font in the editor" }).click();
+  await page.waitForURL("**/editor/**");
+  await expect(page.locator(".letters-count")).toHaveText("87 of 87");
+  await expect(page.getByRole("textbox", { name: "Font family" })).toHaveValue("Paper Round");
+  expect(problems).toEqual([]);
+});
+
+test("front page and editor hold at every width", async ({ page }) => {
+  for (const [width, height] of [
+    [360, 740],
+    [768, 1024],
+    [1024, 768],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const [path, name] of [
+      ["/", "home"],
+      ["/editor/", "editor"],
+    ]) {
+      await page.goto(path);
+      await settle(page, 700);
+      expect(await overflow(page), `${name} at ${width}`).toEqual([]);
+      await shoot(page, `${name}-${width}`);
+    }
+  }
+});
+
+test("front page and editor in German and Arabic", async ({ page }) => {
+  for (const lang of ["de", "ar"]) {
+    for (const [path, name] of [
+      ["/", "home"],
+      ["/editor/", "editor"],
+    ]) {
+      await page.goto(`${path}?lang=${lang}`);
+      await settle(page, 900);
+      await shoot(page, `${name}-${lang}`);
+    }
+  }
+});
+
 test("the letter goes along to the editor", async ({ page }) => {
   await page.goto("/");
   await settle(page);

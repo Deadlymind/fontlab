@@ -2,7 +2,7 @@
 // The drawing field: the letter on its lines, between the neighbours it has in the sample text.
 import { ChevronLeft, ChevronRight, ClipboardPaste, Copy, Eye, FlipHorizontal2, FlipVertical2, ImageUp, Redo2, Trash2, Undo2 } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
-import { Board } from "@/board/Board";
+import { Board, boardHelp } from "@/board/Board";
 import { castFor, setLine, together } from "@/engine/face";
 import { guides, isStroke, type Letter, lineOf, outlineOf } from "@/engine/letter";
 import { starter } from "@/engine/starter";
@@ -13,7 +13,7 @@ import { Menu } from "./Menu";
 import { useDesk, type View } from "./useDesk";
 import { drawnCount, isDrawn, type Work } from "./work";
 
-/** What the field shows, as high as the whole board. */
+/** What the field shows: as much as can be drawn on, up to the accents of capitals. */
 export const fieldView: Box = { left: -100, bottom: -300, right: 1100, top: 900 };
 const lines = ["ascender", "capital", "small", "base", "descender"] as const;
 const down = (y: number) => `${((fieldView.top - y) / (fieldView.top - fieldView.bottom)) * 100}%`;
@@ -86,64 +86,64 @@ export function Field({ onTrace }: { onTrace: () => void }) {
 
   return (
     <section className="field" aria-label={t("Drawing board")} data-guides={view.guides}>
-      {lines.map((name) => (
-        <i key={name} className={`field-rule field-rule-${name}`} style={{ top: down(guides[name]) }} />
-      ))}
-      <Board
-        letter={letter}
-        pen={pen}
-        tool={tool}
-        view={fieldView}
-        label={t("Drawing board for {glyph}", { glyph: current })}
-        onStroke={desk.add}
-        onPick={desk.pick}
-        onMove={(dx, dy) => desk.nudge(dx, dy)}
-        under={
-          <>
-            {around && view.guides ? <path className="field-sides" d={`M${around.left} ${-guides.ascender}V${-guides.descender}M${around.right} ${-guides.ascender}V${-guides.descender}`} /> : null}
-            {around && view.neighbours ? around.others.map(({ x, path }) => <path key={x} className="field-other" d={path} transform={`translate(${x} 0)`} />) : null}
-            {model ? <path className="field-model" d={model} /> : null}
-          </>
-        }
-        over={held.length ? held.map((line, at) => <path key={at} className="field-held" d={line} />) : null}
-      >
-        {empty ? <span className="field-hint">{t("Draw over the pale letter or in your own way.")}</span> : null}
-      </Board>
+      <div className="field-sheet">
+        {lines.map((name) => (
+          <i key={name} className={`field-rule field-rule-${name}`} style={{ top: down(guides[name]) }} />
+        ))}
+        <Board
+          letter={letter}
+          pen={pen}
+          tool={tool}
+          view={fieldView}
+          label={t("Drawing board for {glyph}", { glyph: current })}
+          onStroke={desk.add}
+          onPick={desk.pick}
+          onMove={(dx, dy) => desk.nudge(dx, dy)}
+          under={
+            <>
+              {around && view.guides ? <path className="field-sides" d={`M${around.left} ${-guides.ascender}V${-guides.descender}M${around.right} ${-guides.ascender}V${-guides.descender}`} /> : null}
+              {around && view.neighbours ? around.others.map(({ x, path }) => <path key={x} className="field-other" d={path} transform={`translate(${x} 0)`} />) : null}
+              {model ? <path className="field-model" d={model} /> : null}
+            </>
+          }
+          over={held.length ? held.map((line, at) => <path key={at} className="field-held" d={line} />) : null}
+        />
 
-      <div className="field-bar">
-        <button type="button" className="icon" aria-label={t("Undo")} title={t("Undo")} disabled={!history.canUndo} onClick={desk.undo}>
-          <Undo2 size={21} aria-hidden="true" />
+        <div className="field-bar">
+          <button type="button" className="icon" aria-label={t("Undo")} title={t("Undo")} disabled={!history.canUndo} onClick={desk.undo}>
+            <Undo2 size={21} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon" aria-label={t("Redo")} title={t("Redo")} disabled={!history.canRedo} onClick={desk.redo}>
+            <Redo2 size={21} aria-hidden="true" />
+          </button>
+          <span className="field-gap" />
+          <button type="button" className="icon" aria-label={t("Copy glyph")} title={t("Copy glyph")} disabled={!drawn} onClick={desk.copyLetter}>
+            <Copy size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon" aria-label={t("Paste glyph")} title={t("Paste glyph")} disabled={!desk.canPaste} onClick={desk.pasteLetter}>
+            <ClipboardPaste size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon" aria-label={t("Flip horizontally")} title={t("Flip horizontally")} disabled={!drawn} onClick={() => desk.flip("x")}>
+            <FlipHorizontal2 size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon" aria-label={t("Flip vertically")} title={t("Flip vertically")} disabled={!drawn} onClick={() => desk.flip("y")}>
+            <FlipVertical2 size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon" aria-label={t("Trace letter from image")} title={t("Trace letter from image")} onClick={onTrace}>
+            <ImageUp size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon" aria-label={picked.size ? t("Delete selected strokes") : t("Clear letter")} title={picked.size ? t("Delete selected strokes") : t("Clear letter")} disabled={!letter.length} onClick={desk.remove}>
+            <Trash2 size={20} aria-hidden="true" />
+          </button>
+        </div>
+
+        <button type="button" className="field-turn field-turn-back" aria-label={t("Previous glyph")} title={t("Previous glyph")} onClick={() => desk.step(-1)}>
+          <ChevronLeft size={26} aria-hidden="true" />
         </button>
-        <button type="button" className="icon" aria-label={t("Redo")} title={t("Redo")} disabled={!history.canRedo} onClick={desk.redo}>
-          <Redo2 size={21} aria-hidden="true" />
-        </button>
-        <span className="field-gap" />
-        <button type="button" className="icon" aria-label={t("Copy glyph")} title={t("Copy glyph")} disabled={!drawn} onClick={desk.copyLetter}>
-          <Copy size={20} aria-hidden="true" />
-        </button>
-        <button type="button" className="icon" aria-label={t("Paste glyph")} title={t("Paste glyph")} disabled={!desk.canPaste} onClick={desk.pasteLetter}>
-          <ClipboardPaste size={20} aria-hidden="true" />
-        </button>
-        <button type="button" className="icon" aria-label={t("Flip horizontally")} title={t("Flip horizontally")} disabled={!drawn} onClick={() => desk.flip("x")}>
-          <FlipHorizontal2 size={20} aria-hidden="true" />
-        </button>
-        <button type="button" className="icon" aria-label={t("Flip vertically")} title={t("Flip vertically")} disabled={!drawn} onClick={() => desk.flip("y")}>
-          <FlipVertical2 size={20} aria-hidden="true" />
-        </button>
-        <button type="button" className="icon" aria-label={t("Trace letter from image")} title={t("Trace letter from image")} onClick={onTrace}>
-          <ImageUp size={20} aria-hidden="true" />
-        </button>
-        <button type="button" className="icon" aria-label={picked.size ? t("Delete selected strokes") : t("Clear letter")} title={picked.size ? t("Delete selected strokes") : t("Clear letter")} disabled={!letter.length} onClick={desk.remove}>
-          <Trash2 size={20} aria-hidden="true" />
+        <button type="button" className="field-turn field-turn-on" aria-label={t("Next glyph")} title={t("Next glyph")} onClick={() => desk.step(1)}>
+          <ChevronRight size={26} aria-hidden="true" />
         </button>
       </div>
-
-      <button type="button" className="field-turn field-turn-back" aria-label={t("Previous glyph")} title={t("Previous glyph")} onClick={() => desk.step(-1)}>
-        <ChevronLeft size={26} aria-hidden="true" />
-      </button>
-      <button type="button" className="field-turn field-turn-on" aria-label={t("Next glyph")} title={t("Next glyph")} onClick={() => desk.step(1)}>
-        <ChevronRight size={26} aria-hidden="true" />
-      </button>
 
       <div className="field-foot">
         <Menu label={t("Show or hide")} className="icon" button={<Eye size={21} aria-hidden="true" />}>
@@ -151,13 +151,21 @@ export function Field({ onTrace }: { onTrace: () => void }) {
           <Switch name="neighbours">Neighbours</Switch>
           <Switch name="model">Pale model letter</Switch>
         </Menu>
+        <p className="field-note field-keys small" aria-hidden="true">
+          {boardHelp(tool)}
+        </p>
+        <div className="field-note small">
+          {untouched ? (
+            <>
+              <span>This alphabet is a sample.</span> <span className="field-more">Draw into it as you like.</span>
+            </>
+          ) : null}
+          {empty ? <span>Draw over the pale letter or in your own way.</span> : null}
+        </div>
         {untouched ? (
-          <>
-            <p className="field-note small">This alphabet is a sample. Draw into it as you like.</p>
-            <button type="button" className="btn" onClick={desk.startBlank}>
-              Start your own
-            </button>
-          </>
+          <button type="button" className="btn" onClick={desk.startBlank}>
+            Start your own
+          </button>
         ) : null}
         {next && !untouched ? (
           <button type="button" className={`btn field-next ${drawn ? "btn-main" : ""}`} onClick={() => desk.select(next)}>

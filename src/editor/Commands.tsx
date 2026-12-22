@@ -2,7 +2,7 @@
 // Keys and commands of the editor. Everything here also has a place on screen.
 import { useEffect } from "react";
 import { t } from "@/i18n";
-import { isWriting, useCommands } from "@/kit";
+import { isWriting, toast, useCommands } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { useDownload } from "./Bar";
 import { useDesk } from "./useDesk";
@@ -19,6 +19,9 @@ export function Commands({ onOpen, onTrace }: { onOpen: () => void; onTrace: () 
   const all = allCharacters(work);
   const [font, draw, look] = [t("Font"), t("Letter"), t("View")];
   const drawn = isDrawn(letter);
+  // Always in the list of shortcuts, so they answer when there is nothing left.
+  const undo = () => (history.canUndo ? desk.undo() : toast(t("Nothing to undo"), { id: "undo" }));
+  const redo = () => (history.canRedo ? desk.redo() : toast(t("Nothing to redo"), { id: "undo" }));
 
   useCommands([
     { id: "save", title: t("Save project"), group: font, keys: "mod+s", run: desk.saveProject },
@@ -32,8 +35,8 @@ export function Commands({ onOpen, onTrace }: { onOpen: () => void; onTrace: () 
     { id: "blank", title: t("Start blank"), group: font, run: desk.startBlank, also: "new" },
     { id: "sample", title: t("Load sample"), group: font, run: desk.loadSample, when: !untouched },
 
-    { id: "undo", title: t("Undo"), group: draw, keys: "mod+z", whileWriting: false, run: desk.undo, when: history.canUndo },
-    { id: "redo", title: t("Redo"), group: draw, keys: ["mod+shift+z", "mod+y"], whileWriting: false, run: desk.redo, when: history.canRedo },
+    { id: "undo", title: t("Undo"), group: draw, keys: "mod+z", whileWriting: false, run: undo },
+    { id: "redo", title: t("Redo"), group: draw, keys: ["mod+shift+z", "mod+y"], whileWriting: false, run: redo },
     { id: "next", title: next ? t("Draw {glyph}", { glyph: next }) : "", group: draw, keys: "mod+enter", run: () => next && select(next), when: next !== null },
     { id: "previous", title: t("Previous glyph"), group: draw, keys: "PageUp", run: () => step(-1) },
     { id: "following", title: t("Next glyph"), group: draw, keys: "PageDown", run: () => step(1) },

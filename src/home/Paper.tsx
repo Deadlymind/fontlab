@@ -137,7 +137,7 @@ export function Paper() {
             <p className="paper-line" lang="en" translate="no">
               {sample("This line was a sheet of paper a moment ago.")}
             </p>
-            <button type="button" className="btn" onClick={() => void openWith({ letters, name: t("From paper") }, "/editor/")}>
+            <button type="button" className="btn" onClick={() => void openWith({ letters, name: t("Paper Round") }, "/editor/")}>
               Open this font in the editor
             </button>
           </div>
