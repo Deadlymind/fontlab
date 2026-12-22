@@ -9,8 +9,6 @@ export const groups = [
 
 /** All 87, in the order of the character sheet. */
 export const characters: readonly string[] = groups.flatMap((group) => [...group.characters]);
-const known = new Set(characters);
-export const isCharacter = (text: string): boolean => known.has(text);
 
 /** The order in which letters are quickest to draw: small letters first, then what is needed less often. */
 export const drawingOrder: readonly string[] = [groups[1], groups[0], groups[2], groups[3]].flatMap((group) => [...group.characters]);

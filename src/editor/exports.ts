@@ -1,6 +1,6 @@
 // Files made from the font on the desk.
 import { characters, groups } from "@/engine/characters";
-import { cast, casting, type Face, setLine } from "@/engine/face";
+import { casting, castFor, type Face, setLine } from "@/engine/face";
 import { openType, trueType } from "@/engine/fontfile";
 import { plainName, styles, webFont } from "@/engine/otf/font";
 import { zipped } from "@/engine/pack";
@@ -58,9 +58,17 @@ export async function made(format: Format, work: Work, ready: Face | null, onSte
   return { blob: new Blob([await proof(work, face)], { type: "application/pdf" }), name: fileName(t("{name} proof", { name: family }), "pdf") };
 }
 
+/** What is in a font: characters that somebody drew, and those that come from them. */
+export function factsOf(face: Face): string {
+  const inked = [...face.glyphs.values()].filter((glyph) => glyph.pieces.length);
+  const drawn = inked.filter((glyph) => !glyph.made).length;
+  const made = inked.length - drawn;
+  return made
+    ? plural(drawn, "{count} character drawn and {made} made from it", "{count} characters drawn and {made} made from them", { made })
+    : plural(drawn, "{count} character drawn", "{count} characters drawn");
+}
+
 function proof(work: Work, face: Face): Promise<Uint8Array<ArrayBuffer>> {
-  const drawn = [...face.glyphs.values()].filter((glyph) => !glyph.made).length;
-  const all = [...face.glyphs.values()].filter((glyph) => glyph.pieces.length).length;
   const added = Object.keys(work.letters).filter((character) => !characters.includes(character)).join("");
   const pages = proofPages({
     face,
@@ -69,9 +77,9 @@ function proof(work: Work, face: Face): Promise<Uint8Array<ArrayBuffer>> {
     groups: [...groups.map((group) => group.characters), added].filter(Boolean),
     size: usualPaper(),
     words: {
-      facts: `${plural(drawn, "{count} character drawn", "{count} characters drawn")}, ${plural(all - drawn, "{count} made from them", "{count} made from them")}`,
+      facts: factsOf(face),
       sizes: t("Falling sizes"),
-      glyphs: t("All glyphs. The blue ones are made from the drawn ones."),
+      glyphs: t("All characters. The blue ones are made from the drawn ones."),
       pairs: t("Strongest corrections between pairs, in thousandths of the font size"),
       date: new Intl.DateTimeFormat(locale(), { dateStyle: "long" }).format(new Date()),
     },
@@ -82,7 +90,7 @@ function proof(work: Work, face: Face): Promise<Uint8Array<ArrayBuffer>> {
 /** The empty sheet with boxes for these characters. Its title is written in the house hand. */
 export function emptySheet(chosen: ReadonlySet<string>, size: PaperSize): Page {
   const title = t("Write one character in each box");
-  const face = cast(starter());
+  const face = castFor(title, starter());
   const can = [...title].every((character) => face.glyphs.has(character));
   const em = Math.min(8, (100 / Math.max(1, setLine(face, title).width)) * 1000);
   return sheetPage(

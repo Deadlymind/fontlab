@@ -14,7 +14,8 @@ import { inkIn, isTurned, letterFrom, levelFor } from "./single";
 import { useDesk } from "./useDesk";
 import { withLetter } from "./work";
 
-const mostBytes = 12_000_000;
+const mostBytes = 40_000_000;
+const unreadable = "This picture cannot be opened. Choose a PNG, JPG or WebP file under 40 MB.";
 /** Fine enough for a smooth edge, and quick enough to follow the slider. */
 const longest = 420;
 
@@ -34,7 +35,7 @@ export function TraceDialog({ file, onClose }: { file: File; onClose: () => void
     setUrl(address);
     setGrey(null);
     setFailed(null);
-    if (file.size > mostBytes) setFailed("Image too large");
+    if (file.size > mostBytes) setFailed(unreadable);
     else {
       pixelsOf(file, longest)
         .then(({ width, height, data }) => {
@@ -46,7 +47,7 @@ export function TraceDialog({ file, onClose }: { file: File; onClose: () => void
           setLevel(levelFor(inkIn(dark, light)));
         })
         .catch(() => {
-          if (active) setFailed("Choose a legible PNG, JPG or WebP under 12 MB.");
+          if (active) setFailed(unreadable);
         });
     }
     return () => {
@@ -106,7 +107,7 @@ export function TraceDialog({ file, onClose }: { file: File; onClose: () => void
             onClose();
           }}
         >
-          Use glyph
+          Use letter
         </button>
         <button type="button" className="plain" onClick={onClose}>
           Cancel

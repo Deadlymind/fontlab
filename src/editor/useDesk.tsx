@@ -72,6 +72,8 @@ export type Desk = {
   readonly picked: ReadonlySet<number>;
   readonly pick: (part: number, more: boolean) => void;
   readonly pickAll: () => void;
+  /** One stroke after the other, and after the last one none. */
+  readonly pickNext: () => void;
   readonly drop: () => void;
   readonly nudge: (dx: number, dy: number, byKey?: boolean) => void;
   readonly remove: () => void;
@@ -301,12 +303,16 @@ function useMakeDesk(): Desk {
       setTool("move");
       setPicks({ of: current, parts: new Set(letter.keys()) });
     },
+    pickNext: () => {
+      const to = picked.size === 1 ? Math.max(...picked) + 1 : 0;
+      setPicks(to < letter.length ? { of: current, parts: new Set([to]) } : { of: "", parts: nothing });
+    },
     drop,
     nudge: (dx, dy, byKey) => {
       const only = picked.size ? picked : undefined;
       // From the newest state: a fast hand moves on before the page has drawn the last step.
       change((now) => withLetter(now, current, moveLetter(now.letters[current] ?? none, dx, dy, only)), `move ${current}`);
-      if (byKey && letter.length && moveLetter(letter, dx, dy, only) === letter) toast(t("Moving farther would cut off the glyph."), { id: "edge" });
+      if (byKey && letter.length && moveLetter(letter, dx, dy, only) === letter) toast(t("Moving farther would cut off the letter."), { id: "edge" });
     },
     sides: sidesIn(work, current),
     moveSide: (which, by) =>

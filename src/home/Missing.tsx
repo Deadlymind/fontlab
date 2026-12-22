@@ -79,7 +79,7 @@ export function Missing() {
             {sentence}
           </span>
         </h1>
-        <p className="lead">Draw the missing letter. When you lift the pen, FontLab makes a font from your strokes and sets this whole page in it.</p>
+        <p className="lead">Draw the missing letter. When you lift the pen, FontLab makes a font from your strokes, and your letter appears all over this page.</p>
       </div>
 
       <div className="missing-word">

@@ -24,7 +24,9 @@ type Props = {
   onStroke: (stroke: Stroke) => void;
   /** With the tool "move": the part that was touched, or -1. */
   onPick?: (part: number, more: boolean) => void;
-  onMove?: (dx: number, dy: number) => void;
+  /** With the tool "move": Space asks for the next part. */
+  onNext?: () => void;
+  onMove?: (dx: number, dy: number, byKey?: boolean) => void;
   /** With the tool "move": upright lines beside the letter that can be dragged, by their place. */
   grips?: readonly number[];
   onGrip?: (which: number, dx: number) => void;
@@ -37,10 +39,12 @@ type Props = {
 
 /** What the arrow keys do on the board, for people who come here with the keyboard. */
 export const boardHelp = (tool: Tool): string =>
-  tool === "move" ? t("Arrow keys move the letter or the strokes you picked, with Shift in larger steps.") : t("Arrow keys move the brush. Hold Shift for larger steps. Space draws.");
+  tool === "move" ? t("Space picks the next stroke. Arrow keys move it, or the whole letter, with Shift in larger steps.") : t("Arrow keys move the brush. Hold Shift for larger steps. Space draws.");
 
 const ways: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+/** For so many milliseconds after a pen was near, a touch is taken for the hand that holds it. */
+const resting = 1500;
 
 /** The outline of the pen's tip, standing at 0, 0. */
 function tipShape({ pen, width, angle }: Pen, tool: Tool): string {
@@ -52,7 +56,7 @@ function tipShape({ pen, width, angle }: Pen, tool: Tool): string {
   return `M${at(-long, -thick)}L${at(long, -thick)}A${thick} ${thick} 0 0 1 ${at(long, thick)}L${at(-long, thick)}A${thick} ${thick} 0 0 1 ${at(-long, -thick)}Z`;
 }
 
-export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPick, onMove, grips, onGrip, under, over, children, className = "" }: Props) {
+export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPick, onNext, onMove, grips, onGrip, under, over, children, className = "" }: Props) {
   useLocale();
   const help = useId();
   const svg = useRef<SVGSVGElement>(null);
@@ -60,8 +64,9 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
   const wet = useRef<SVGPathElement>(null);
   const tip = useRef<SVGPathElement>(null);
   const frame = useRef(0);
-  const drawing = useRef<{ ink: Wet; pointer: number | null } | null>(null);
+  const drawing = useRef<{ ink: Wet; pointer: number | null; finger: boolean } | null>(null);
   const moving = useRef<{ pointer: number; x: number; y: number; grip: number } | null>(null);
+  const penNear = useRef(Number.NEGATIVE_INFINITY);
   // The crosshair of the arrow keys, once they are used.
   const [cursor, setCursor] = useState<{ x: number; y: number; down: boolean } | null>(null);
 
@@ -97,9 +102,9 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
     wet.current?.setAttribute("d", "");
     if (dry.current) dry.current.style.visibility = "";
   };
-  const begin = (pointer: number | null): Wet => {
+  const begin = (pointer: number | null, finger = false): Wet => {
     const ink = new Wet(tool === "erase" ? { ...pen, pen: "mono" } : pen, tool === "erase");
-    drawing.current = { ink, pointer };
+    drawing.current = { ink, pointer, finger };
     return ink;
   };
   const drop = () => {
@@ -120,21 +125,29 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
   };
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
+    const finger = event.pointerType === "touch";
+    if (event.pointerType === "pen") {
+      penNear.current = event.timeStamp;
+      // The hand came down before its pen. What it has done so far does not count.
+      if (drawing.current?.finger) drop();
+      moving.current = null;
+    } else if (finger && event.timeStamp - penNear.current < resting) return;
     if (event.button !== 0 || drawing.current || moving.current) return;
     const at = place(event);
     if (!at) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setCursor(null);
     if (tool === "move") {
-      const { part, grip } = touched(at, event.pointerType === "touch");
+      const { part, grip } = touched(at, finger);
       if (grip < 0) onPick?.(part, event.shiftKey);
       moving.current = { pointer: event.pointerId, ...at, grip };
       return;
     }
-    begin(event.pointerId).add({ ...at, time: event.timeStamp, pressure: event.pointerType === "pen" && event.pressure ? event.pressure : null });
+    begin(event.pointerId, finger).add({ ...at, time: event.timeStamp, pressure: event.pointerType === "pen" && event.pressure ? event.pressure : null });
     later();
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "pen") penNear.current = event.timeStamp;
     const at = place(event);
     if (!at) return;
     if (tip.current && event.pointerType !== "touch") {
@@ -177,7 +190,7 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
       event.preventDefault();
       if (tool === "move") {
         const step = event.shiftKey ? 40 : 10;
-        onMove?.(way[0] * step, way[1] * step);
+        onMove?.(way[0] * step, way[1] * step, true);
         return;
       }
       const step = event.shiftKey ? 80 : 20;
@@ -191,10 +204,10 @@ export function Board({ letter, pen, tool = "draw", view, label, onStroke, onPic
       }
       return;
     }
-    if (tool === "move") return;
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       if (event.repeat) return;
+      if (tool === "move") return onNext?.();
       const at = cursor ?? { x: within(middle, view.left, view.right), y: guides.small - 40, down: false };
       if (drawing.current) {
         end();

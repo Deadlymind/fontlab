@@ -56,11 +56,16 @@ export function PaperDialog({ photo, onClose, onSingle }: { photo: File | null; 
     }
   };
   const readSample = async () => {
+    work.current?.abort();
+    const stop = new AbortController();
+    work.current = stop;
     try {
-      const picture = await (await fetch(samplePhoto)).blob();
-      await read(new File([picture], "filled-sheet.jpg", { type: picture.type }), true);
+      const answer = await fetch(samplePhoto, { signal: stop.signal });
+      if (!answer.ok) throw new Error(`The sample answered with ${answer.status}.`);
+      const picture = await answer.blob();
+      if (!stop.signal.aborted) await read(new File([picture], "filled-sheet.jpg", { type: picture.type }), true);
     } catch {
-      toast.error(t("The photo could not be read. Check your connection and try again."));
+      if (!stop.signal.aborted) toast.error(t("The photo could not be read. Check your connection and try again."));
     }
   };
 
@@ -131,7 +136,7 @@ export function PaperDialog({ photo, onClose, onSingle }: { photo: File | null; 
                           : state.marks === 0
                             ? t("None of the 4 corner marks is visible. Lay the sheet flat, get all of it into the picture and avoid your own shadow.")
                             : state.marks > 3
-                              ? t("The marks are there, but the pattern between them is not readable. Take the photo closer and sharper.")
+                              ? t("The marks are there, but the pattern between them cannot be read. Take a sharper photo from closer up.")
                               : plural(state.marks, "Only {count} of the 4 corner marks is visible. Lay the sheet flat, get all of it into the picture and avoid your own shadow.", "Only {count} of the 4 corner marks are visible. Lay the sheet flat, get all of it into the picture and avoid your own shadow.")}
                       </p>
                       {state.marks === null ? null : (

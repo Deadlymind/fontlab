@@ -2,14 +2,15 @@
 // The bundled photo of a filled sheet, read by the same reader that the editor uses.
 import { FileDown, ScanText } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
-import { cast } from "@/engine/face";
+import { casting, usualSpacing } from "@/engine/face";
 import { characters } from "@/engine/characters";
 import { quickType } from "@/engine/fontfile";
 import { board, guides, type Letter, outlineOf } from "@/engine/letter";
+import { inSlices } from "@/engine/slices";
 import { pathData } from "@/engine/vector";
 import { sample } from "@/hand/covers";
 import { families, install, uninstall } from "@/hand/install";
-import { plural, t } from "@/i18n";
+import { locale, plural, t } from "@/i18n";
 import { type FoundSheet, readSheet, samplePhoto } from "@/reader/read";
 import { straighten } from "@/reader/straighten";
 import { openWith } from "@/site/handover";
@@ -80,8 +81,9 @@ export function Paper() {
           setState({ kind: "reading", done, all });
         },
       });
-      const seconds = ((performance.now() - began) / 1000).toFixed(1);
-      await install(families.paper, quickType(cast(found), families.paper), stop.signal);
+      const seconds = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format((performance.now() - began) / 1000);
+      const face = await inSlices(casting(found, usualSpacing), { signal: stop.signal, budget: 10 });
+      await install(families.paper, quickType(face, families.paper), stop.signal);
       setState({ kind: "read", seconds });
     } catch {
       if (!stop.signal.aborted) setState({ kind: "failed" });

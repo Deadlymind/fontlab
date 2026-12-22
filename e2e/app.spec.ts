@@ -278,6 +278,7 @@ test("offers every format, and each file is what it says", async ({ page }) => {
   const more = page.getByRole("button", { name: "Other formats" });
   await more.click();
   await settle(page, 200);
+  await expect(page.locator(".menu-facts")).toHaveText(/^87 characters drawn and \d{3} made from them$/);
   await shoot(page, "editor-export-menu");
   const start: Record<string, string> = { "TrueType font (.ttf)": "\u0000\u0001\u0000\u0000", "Web font (.woff)": "wOFF", "Light, regular and bold (.zip)": "PK\u0003\u0004", "Proof sheet (.pdf)": "%PDF" };
   for (const [name, magic] of Object.entries(start)) {
@@ -340,7 +341,7 @@ test("says what is wrong with a photo without marks", async ({ page }) => {
   await settle(page, 300);
   await shoot(page, "trace");
   expect(await serious(page)).toEqual([]);
-  await trace.getByRole("button", { name: "Use glyph" }).click();
+  await trace.getByRole("button", { name: "Use letter" }).click();
   await expect(board(page)).toHaveAccessibleName("Drawing board for o");
 });
 
@@ -416,10 +417,55 @@ test("picks up a stroke, moves it and changes its pen", async ({ page }) => {
   await board(page).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".field .board-ink").first()).not.toHaveAttribute("d", before ?? "");
+  // Space goes from one stroke to the next, and after the last one to none.
+  for (const picked of [1, 1, 0]) {
+    await page.keyboard.press("Space");
+    await expect(page.locator(".field-held")).toHaveCount(picked);
+  }
+  // At the edge of the board the letter stays whole, and the page says why it stopped.
+  for (let step = 0; step < 24; step += 1) await page.keyboard.press("Shift+ArrowLeft");
+  await expect(page.getByText("Moving farther would cut off the letter.")).toBeVisible();
   await page.keyboard.press("Delete");
   await expect(page.locator(".letters-count")).toHaveText("86 of 87");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.locator(".letters-count")).toHaveText("87 of 87");
+});
+
+test("a finger draws, and the hand that holds a pen may rest on the screen", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: sizes.tablet, hasTouch: true, serviceWorkers: "block" });
+  context.setDefaultTimeout(10_000);
+  const page = await context.newPage();
+  await editor(page, "/editor/#own");
+  const box = await board(page).boundingBox();
+  if (!box) throw new Error("The board is not on screen.");
+  const at = ([x, y]: Point) => ({ x: box.x + x * box.width, y: box.y + y * box.height });
+  const devtools = await context.newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...points: Point[]) => devtools.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((point, id) => ({ ...at(point), id })) });
+  const pen = (type: "mousePressed" | "mouseMoved" | "mouseReleased", point: Point) =>
+    devtools.send("Input.dispatchMouseEvent", { type, ...at(point), button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen", force: 0.6 });
+  const count = page.locator(".letters-count");
+
+  await touch("touchStart", round[0]);
+  for (const point of curve(round)) await touch("touchMove", point);
+  await touch("touchEnd");
+  await expect(count).toHaveText("1 of 87");
+
+  // The hand lands first and stays while the pen writes. Then it comes down once more.
+  await touch("touchStart", [0.8, 0.86]);
+  await touch("touchMove", [0.78, 0.84]);
+  await pen("mousePressed", [0.3, 0.2]);
+  for (const point of curve([[0.3, 0.2], [0.5, 0.17], [0.7, 0.2]])) await pen("mouseMoved", point);
+  await touch("touchMove", [0.77, 0.86]);
+  await pen("mouseReleased", [0.7, 0.2]);
+  await touch("touchEnd");
+  await touch("touchStart", [0.8, 0.86]);
+  await touch("touchMove", [0.7, 0.8]);
+  await touch("touchEnd");
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(page.locator(".field-held")).toHaveCount(2);
+  await settle(page, 200);
+  await shoot(page, "tablet-pen");
+  await context.close();
 });
 
 test("works on a phone", async ({ browser }) => {

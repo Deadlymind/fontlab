@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { characters, isCharacter } from "./characters";
+import { characters } from "./characters";
 import { board, flipLetter, type Letter, live, mapLetter, moveLetter, outlineOf, partAt, reink, type Stroke } from "./letter";
 import { starter } from "./starter";
 import { doubleArea, flatten } from "./vector";
@@ -10,8 +10,6 @@ const ink = (letter: Letter, weight = 1) => (outlineOf(letter, weight)?.contours
 it("has 87 different characters", () => {
   expect(characters).toHaveLength(87);
   expect(new Set(characters).size).toBe(87);
-  expect(isCharacter("a")).toBe(true);
-  expect(isCharacter("é")).toBe(false);
 });
 
 it("draws the whole house alphabet inside the board, with the right holes", () => {

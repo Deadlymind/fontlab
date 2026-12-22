@@ -103,7 +103,8 @@ export function Field({ onTrace }: { onTrace: () => void }) {
           label={t("Drawing board for {glyph}", { glyph: current })}
           onStroke={desk.add}
           onPick={desk.pick}
-          onMove={(dx, dy) => desk.nudge(dx, dy)}
+          onNext={desk.pickNext}
+          onMove={desk.nudge}
           grips={grips}
           onGrip={(which, dx) => (which ? desk.moveSide(1, dx) : desk.moveSide(0, -dx))}
           under={
@@ -127,10 +128,10 @@ export function Field({ onTrace }: { onTrace: () => void }) {
             <Redo2 size={21} aria-hidden="true" />
           </button>
           <span className="field-gap" />
-          <button type="button" className="icon" aria-label={t("Copy glyph")} title={t("Copy glyph")} disabled={!drawn} onClick={desk.copyLetter}>
+          <button type="button" className="icon" aria-label={t("Copy letter")} title={t("Copy letter")} disabled={!drawn} onClick={desk.copyLetter}>
             <Copy size={20} aria-hidden="true" />
           </button>
-          <button type="button" className="icon" aria-label={t("Paste glyph")} title={t("Paste glyph")} disabled={!desk.canPaste} onClick={desk.pasteLetter}>
+          <button type="button" className="icon" aria-label={t("Paste letter")} title={t("Paste letter")} disabled={!desk.canPaste} onClick={desk.pasteLetter}>
             <ClipboardPaste size={20} aria-hidden="true" />
           </button>
           <button type="button" className="icon" aria-label={t("Flip horizontally")} title={t("Flip horizontally")} disabled={!drawn} onClick={() => desk.flip("x")}>
@@ -147,10 +148,10 @@ export function Field({ onTrace }: { onTrace: () => void }) {
           </button>
         </div>
 
-        <button type="button" className="field-turn field-turn-back" aria-label={t("Previous glyph")} title={t("Previous glyph")} onClick={() => desk.step(-1)}>
+        <button type="button" className="field-turn field-turn-back" aria-label={t("Previous character")} title={t("Previous character")} onClick={() => desk.step(-1)}>
           <ChevronLeft size={26} aria-hidden="true" />
         </button>
-        <button type="button" className="field-turn field-turn-on" aria-label={t("Next glyph")} title={t("Next glyph")} onClick={() => desk.step(1)}>
+        <button type="button" className="field-turn field-turn-on" aria-label={t("Next character")} title={t("Next character")} onClick={() => desk.step(1)}>
           <ChevronRight size={26} aria-hidden="true" />
         </button>
       </div>

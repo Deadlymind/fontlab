@@ -3,7 +3,7 @@
 import { characters } from "./characters";
 import { type Spacing, usualSpacing } from "./face";
 import type { PenStyle } from "./field";
-import { board, isStroke, type Letter, type Part } from "./letter";
+import { isStroke, type Letter, type Part } from "./letter";
 import { traceInk } from "./trace";
 import type { Contour } from "./vector";
 
@@ -200,9 +200,3 @@ function readFirst(value: Unknown, letters: Unknown): Project {
     text: "",
   };
 }
-
-export const emptyProject = (name: string, text: string, current = "a"): Project => ({ name, letters: {}, spacing: usualSpacing, current, text });
-export const hasInk = (project: Project): boolean => Object.values(project.letters).some((letter) => letter.length > 0);
-
-/** Does a point lie on the board? */
-export const onBoard = (x: number, y: number): boolean => x >= board.left && x <= board.right && y >= board.bottom && y <= board.top;

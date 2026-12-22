@@ -1,7 +1,7 @@
 "use client";
 // The sample text with the white between its letters. Every white can be dragged.
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { type Face, kernBetween, pairOf, setLine, together } from "@/engine/face";
+import { type Face, type Glyph, kernBetween, pairOf, setLine, together } from "@/engine/face";
 import { limits } from "@/engine/project";
 import { wrapped } from "@/engine/proof";
 import { pathData } from "@/engine/vector";
@@ -29,6 +29,12 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   }, []);
 
   const lines = useMemo(() => {
+    const paths = new Map<Glyph, string>();
+    const pathOf = (glyph: Glyph) => {
+      const path = paths.get(glyph) ?? pathData(together(glyph.pieces).contours);
+      paths.set(glyph, path);
+      return path;
+    };
     return wrapped(face, spacedText(work.text, face.glyphs, Object.keys(work.letters).filter((character) => isDrawn(work.letters[character]))), size, room)
       .filter(Boolean)
       .map((line) => {
@@ -37,7 +43,7 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
         return {
           line,
           width,
-          letters: glyphs.map(({ glyph, x }) => ({ x, path: pathData(together(glyph.pieces).contours) })),
+          letters: glyphs.map(({ glyph, x }) => ({ x, path: pathOf(glyph) })),
           pairs: glyphs.slice(1).flatMap((after, at) => {
             const before = glyphs[at];
             const pair = pairOf(face, before.glyph.character, after.glyph.character);
@@ -49,7 +55,10 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   }, [face, work.text, work.letters, work.spacing.space, size, room]);
 
   const set = (pair: string, value: number) => change((now) => withPair(now, pair, within(value)), `pair ${pair}`);
-  const kernNow = (pair: string) => work.spacing.pairs[pair] ?? kernBetween(face, pair[0], [...pair].at(-1) ?? "");
+  const kernNow = (pair: string) => {
+    const [first, second] = [...pair];
+    return work.spacing.pairs[pair] ?? kernBetween(face, first, second);
+  };
   const press = (event: KeyboardEvent, pair: string) => {
     const by = event.shiftKey ? 20 : 4;
     const way = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0;

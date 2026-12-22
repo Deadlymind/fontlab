@@ -575,6 +575,7 @@
   flex-wrap: wrap;
   align-items: end;
   gap: 18px 48px;
+  margin-block-start: clamp(20px, 2.4vw, 34px);
 }
 .whites-tools .dial {
   flex: 1 1 18rem;

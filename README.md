@@ -8,7 +8,7 @@ Draw your own letters and turn them into a font. On screen with a mouse, a pen o
 
 ## What it can do
 
-- **Draw 87 characters** on guide lines with a fine liner, a brush or a marker. Width, angle and smoothing can still be changed after a letter is drawn, because the strokes are kept, not only their outline.
+- **Draw 87 characters** on guide lines with a fine liner, a brush or a marker. Width, angle and smoothing can still be changed after a letter is drawn, because the strokes are kept, not only their outline. A stylus goes before the hand that holds it, so the hand may rest on the screen.
 - **Write on paper instead.** Download the sheet as PDF or PNG for A4 or Letter, fill the boxes, take a photo. FontLab finds the corner marks, lays the sheet flat, evens out shadows and traces every letter. You choose which ones to keep. A filled sample sheet is included.
 - **Trace a single letter** from any picture.
 - **Even spacing by itself.** The white around each letter is measured from its shape, pairs such as "To" are kerned, and both can be corrected by dragging the white between two letters.

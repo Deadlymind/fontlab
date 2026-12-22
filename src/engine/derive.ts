@@ -1,6 +1,6 @@
 // What can be made from the drawn characters: accented letters, quotes,
 // dashes, currency signs. So 87 drawings are enough to write in many languages.
-import { type Letter, lineOf, isStroke, mapLetter, type Outline, outlineOf, thicknessOf } from "./letter";
+import { type Letter, mapLetter, type Outline, outlineOf } from "./letter";
 import { isAbove, knownMarks, lineOfPen, type Pen, strokesOf, usualPen, written } from "./marks";
 import { profileOf, rowCount } from "./spacing";
 import { boxOf, type Contour, mapContour } from "./vector";
@@ -214,9 +214,6 @@ const recipes: Record<string, Recipe> = {
   },
 };
 
-/** Every character that can come out of this module. */
-export const derivable: readonly string[] = [...Object.keys(recipes), ...accented.map(([character]) => character)];
-
 /** The middle of a letter near its top or its bottom, where a mark belongs. */
 function middleAt(outline: Outline, top: boolean): number {
   const { left, right, first, last } = profileOf(outline);
@@ -291,12 +288,4 @@ export function* derived(letters: Letters, weight = 1): Generator<readonly [char
     const made = accent(kit, base, marks);
     if (made) yield [character, made];
   }
-}
-
-/** How thick the lines of a letter look. For the pictures that explain a font. */
-export function thicknessOfLetter(letter: Letter): number {
-  const strokes = letter.filter(isStroke).filter((stroke) => !stroke.erase && lineOf(stroke).length);
-  if (strokes.length) return Math.max(...strokes.map((stroke) => lineOfPen(stroke)));
-  const outline = outlineOf(letter);
-  return outline ? thicknessOf(outline.contours) : 0;
 }

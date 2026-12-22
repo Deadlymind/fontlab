@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { usualSpacing } from "./face";
 import { outlineOf } from "./letter";
-import { emptyProject, hasInk, isDrawable, type Project, readProject, writeProject } from "./project";
+import { isDrawable, type Project, readProject, writeProject } from "./project";
 import { starter } from "./starter";
 import { doubleArea, flatten } from "./vector";
 
@@ -16,8 +16,6 @@ const project: Project = {
 
 it("reads back exactly what it wrote", () => {
   expect(readProject(writeProject(project))).toEqual(project);
-  expect(hasInk(project)).toBe(true);
-  expect(hasInk(emptyProject("One", ""))).toBe(false);
 });
 
 it("leaves the letters of older projects as they were drawn", () => {

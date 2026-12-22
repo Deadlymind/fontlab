@@ -3,10 +3,10 @@
 import { ChevronDown, Download, FilePlus2, Folder, FolderOpen, History, ScanText, Save, Shapes } from "lucide-react";
 import { useState } from "react";
 import { longestName } from "@/engine/project";
-import { plural, t } from "@/i18n";
+import { t } from "@/i18n";
 import { save, SendMenu, toast } from "@/kit";
 import { useLocale } from "@/use-locale";
-import { type Format, made, menuName } from "./exports";
+import { factsOf, type Format, made, menuName } from "./exports";
 import { Menu, MenuRow } from "./Menu";
 import { useDesk } from "./useDesk";
 import { drawnCount } from "./work";
@@ -39,7 +39,6 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
   const desk = useDesk();
   const { work, live, change, untouched, savedAt, refused } = desk;
   const { busy, download } = useDownload();
-  const inFont = live ? [...live.face.glyphs.values()].filter((glyph) => glyph.pieces.length).length : 0;
   const menu = menuName(work);
   const formats: readonly { format: Format; title: string; note: string }[] = [
     { format: "otf", title: "OpenType font (.otf)", note: "For Windows, Mac and most programs" },
@@ -104,9 +103,10 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
             </>
           }
         >
-          <p className="menu-facts small">
-            {plural(inFont, "The font has {count} character.", "The font has {count} characters.")} {menu === work.name.trim() ? "" : t("Font menus show it as “{name}”.", { name: menu })}
-          </p>
+          <div className="menu-facts small">
+            <p>{live ? factsOf(live.face) : ""}</p>
+            {menu === work.name.trim() ? null : <p>{t("Font menus show it as “{name}”.", { name: menu })}</p>}
+          </div>
           {formats.map(({ format, title, note }) => (
             <MenuRow key={format} title={title} note={note} onClick={() => void download(format)} />
           ))}
