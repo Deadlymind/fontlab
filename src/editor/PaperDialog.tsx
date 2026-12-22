@@ -304,7 +304,7 @@ function Review({ letters, onUse, onBack }: { letters: readonly ReadLetter[]; on
   return (
     <div className="review">
       <div className="review-text">
-        <p className="lead">{plural(found.length, "{count} letter was found. Leave out what you don’t like.", "{count} letters were found. Leave out what you don’t like.")}</p>
+        <p className="lead">{plural(found.length, "{count} character was found. Leave out what you don’t like.", "{count} characters were found. Leave out what you don’t like.")}</p>
         {empty ? <p>{plural(empty, "{count} box is empty.", "{count} boxes are empty.")}</p> : null}
         <Dial label="Ink threshold" value={level} min={10} max={80} onChange={setLevel} />
         {overlap && drawnCount(work) ? (
@@ -317,12 +317,12 @@ function Review({ letters, onUse, onBack }: { letters: readonly ReadLetter[]; on
                 setLeft((now) => new Set([...[...now].filter((character) => !mine(character)), ...(on ? [] : found.map(([character]) => character).filter(mine))]));
               }}
             />
-            {plural(overlap, "Replace {count} letter you have already drawn", "Replace {count} letters you have already drawn")}
+            {plural(overlap, "Replace {count} character you have already drawn", "Replace {count} characters you have already drawn")}
           </label>
         ) : null}
         <div className="paper-buttons">
           <button type="button" className="btn btn-main" disabled={!chosen.length} onClick={() => onUse(Object.fromEntries(chosen))}>
-            {plural(chosen.length, "Use {count} letter", "Use {count} letters")}
+            {plural(chosen.length, "Use {count} character", "Use {count} characters")}
           </button>
           <button type="button" className="plain" onClick={onBack}>
             Take another photo

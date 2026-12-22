@@ -41,8 +41,25 @@
 .missing-narrow {
   display: none;
 }
+/* The word takes the height that the sentence above and the buttons below leave free. */
+@media (min-width: 701px) {
+  .missing {
+    display: flex;
+    flex-direction: column;
+    max-height: max(100svh - 64px, 540px);
+  }
+  .missing-head,
+  .missing-foot {
+    flex: none;
+  }
+  .missing-word {
+    flex: 0 1 min(calc((100vw - 2 * var(--side)) / var(--units) * 0.99), 594px);
+    min-height: 220px;
+    container-type: size;
+  }
+}
 .word {
-  --em: min(calc((100vw - 2 * var(--side)) / var(--units)), 62svh, 600px);
+  --em: calc(100cqh / 0.99);
   --up: 0.76em;
   --down: 0.23em;
   position: relative;
@@ -190,7 +207,8 @@
   }
   /* As if the word had been brought up to the eyes: the gap in the middle, its neighbours cut off. */
   .word {
-    --em: min(118vw, 74svh);
+    /* As large as the button that goes on leaves room for. */
+    --em: max(min(118vw, 74svh, calc((100svh - 458px) / 0.79)), 300px);
     --up: 0.66em;
     --down: 0.13em;
     overflow: clip;
@@ -628,14 +646,14 @@
 /* What is left to do */
 .closing {
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 28px clamp(28px, 6vw, 96px);
   padding: clamp(64px, 9vw, 130px) var(--side) clamp(72px, 10vw, 140px);
   background: var(--sheet);
 }
 .closing h2.hand {
-  font-size: clamp(4rem, 10.4vw, 9.4rem);
-  line-height: 0.9;
+  font-size: min(9.2vw, 8.2rem);
+  line-height: 0.92;
 }
 .closing > div {
   display: grid;
@@ -653,6 +671,9 @@
 @media (max-width: 860px) {
   .closing {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .closing h2.hand {
+    font-size: min(15.6vw, 8.2rem);
   }
   .closing .btn {
     width: 100%;

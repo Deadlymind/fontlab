@@ -121,7 +121,7 @@ export function Paper() {
             {state.kind === "reading"
               ? t("Reading: {done} of {all}", { done: state.done, all: state.all })
               : state.kind === "read"
-                ? plural(count, "{count} letter read in {seconds} seconds.", "{count} letters read in {seconds} seconds.", { seconds: state.seconds })
+                ? plural(count, "{count} character read in {seconds} seconds.", "{count} characters read in {seconds} seconds.", { seconds: state.seconds })
                 : state.kind === "failed"
                   ? t("The photo could not be read. Check your connection and try again.")
                   : ""}

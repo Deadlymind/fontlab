@@ -4,7 +4,7 @@ export const product = {
   url: "https://fontlab.deadlymind.com",
   source: "https://github.com/Deadlymind/fontlab",
   headline: "Draw your own letters and turn them into a font.",
-  about: "Write letters with a mouse, a pen or a finger, or photograph them on paper, and download a font that works in every program. Nothing leaves your device.",
+  about: "Write letters with a mouse, a pen or a finger, or photograph them on paper, and download them as an ordinary font file. Nothing leaves your device.",
 } as const;
 
 export const pages = [

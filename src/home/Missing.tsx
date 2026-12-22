@@ -68,7 +68,7 @@ export function Missing() {
 
   const busy = drawn || demo !== null;
   return (
-    <section className="missing">
+    <section className="missing" style={{ "--units": spelled.width / 1000, "--gap": spelled.gap / 1000 } as CSSProperties}>
       <div className="missing-head">
         <h1>
           <span className="sr-only">{sentence}</span>
@@ -82,35 +82,37 @@ export function Missing() {
         <p className="lead">Draw the missing letter. When you lift the pen, FontLab makes a font from your strokes and sets this whole page in it.</p>
       </div>
 
-      <div className="word" style={{ "--units": spelled.width / 1000, "--gap": spelled.gap / 1000 } as CSSProperties}>
-        {(["ascender", "small", "base", "descender"] as const).map((name) => (
-          <i key={name} className={`word-rule word-rule-${name}`} style={{ top: `calc(var(--up) - ${em(guides[name])})` }} />
-        ))}
-        <div className="word-run">
-          <svg className="word-letters" viewBox={`0 ${-slot.top} ${spelled.width} ${slot.top - slot.bottom}`} aria-hidden="true">
-            {spelled.letters.map(({ path, x }) => (
-              <path key={x} d={path} transform={`translate(${x} 0)`} />
-            ))}
-          </svg>
-          <Board
-            className={`word-slot ${busy ? "is-drawn" : ""}`}
-            letter={demo ?? mine}
-            pen={housePen}
-            view={slot}
-            label={t("Drawing board for {glyph}", { glyph: "a" })}
-            onStroke={add}
-            under={
-              busy ? null : (
-                <g className="word-model">
-                  <path className="word-ghost" d={model.outline} />
-                  <path className="word-way" d={model.way} pathLength={1} />
-                  <circle className="word-start" cx={model.start[0]} cy={model.start[1]} r={26} />
-                </g>
-              )
-            }
-          >
-            {busy ? null : <span className="word-hint">Draw an a here</span>}
-          </Board>
+      <div className="missing-word">
+        <div className="word">
+          {(["ascender", "small", "base", "descender"] as const).map((name) => (
+            <i key={name} className={`word-rule word-rule-${name}`} style={{ top: `calc(var(--up) - ${em(guides[name])})` }} />
+          ))}
+          <div className="word-run">
+            <svg className="word-letters" viewBox={`0 ${-slot.top} ${spelled.width} ${slot.top - slot.bottom}`} aria-hidden="true">
+              {spelled.letters.map(({ path, x }) => (
+                <path key={x} d={path} transform={`translate(${x} 0)`} />
+              ))}
+            </svg>
+            <Board
+              className={`word-slot ${busy ? "is-drawn" : ""}`}
+              letter={demo ?? mine}
+              pen={housePen}
+              view={slot}
+              label={t("Drawing board for {glyph}", { glyph: "a" })}
+              onStroke={add}
+              under={
+                busy ? null : (
+                  <g className="word-model">
+                    <path className="word-ghost" d={model.outline} />
+                    <path className="word-way" d={model.way} pathLength={1} />
+                    <circle className="word-start" cx={model.start[0]} cy={model.start[1]} r={26} />
+                  </g>
+                )
+              }
+            >
+              {busy ? null : <span className="word-hint">Draw an a here</span>}
+            </Board>
+          </div>
         </div>
       </div>
 

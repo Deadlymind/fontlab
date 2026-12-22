@@ -9,6 +9,7 @@ import { starter } from "@/engine/starter";
 import { type Box, pathData } from "@/engine/vector";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
+import { lacking } from "./Line";
 import { Menu } from "./Menu";
 import { useDesk, type View } from "./useDesk";
 import { drawnCount, fromWordWith, isDrawn, type Work } from "./work";
@@ -67,7 +68,7 @@ function Switch({ name, children }: { name: keyof View; children: ReactNode }) {
 export function Field({ onTrace }: { onTrace: () => void }) {
   useLocale();
   const desk = useDesk();
-  const { work, current, letter, tool, pen, view, picked, next, untouched, history } = desk;
+  const { work, current, letter, tool, pen, view, picked, next, missing, untouched, history } = desk;
   const around = useMemo(() => surroundings(work, current, letter), [work, current, letter]);
   const drawn = isDrawn(letter);
   const model = useMemo(() => (drawn || !view.model ? "" : pathData(outlineOf(starter()[current] ?? [])?.contours ?? [])), [drawn, view.model, current]);
@@ -83,6 +84,8 @@ export function Field({ onTrace }: { onTrace: () => void }) {
     [letter, picked],
   );
   const empty = drawnCount(work) === 0;
+  // What the text below still needs, apart from the letter that is on the board already.
+  const wanted = empty || tool === "move" ? undefined : missing.find((character) => character !== current);
   // The lines beside the letter can be dragged while nothing is being drawn.
   const grips = useMemo(() => (tool === "move" && drawn && around && view.guides ? [around.left, around.right] : undefined), [tool, drawn, around, view.guides]);
 
@@ -168,6 +171,7 @@ export function Field({ onTrace }: { onTrace: () => void }) {
             </>
           ) : null}
           {empty ? <span>Draw over the pale letter or in your own way.</span> : null}
+          {wanted ? <span className="field-lack">{lacking(missing.length)}</span> : null}
           {tool === "move" && drawn && !untouched ? <span className="field-more">{grips ? "Drag a stroke, or a dotted line to change the space beside the letter." : "Drag a stroke to move it."}</span> : null}
         </div>
         {/* On small screens the blue band is a tab away, so a piece of it stands here. */}
@@ -180,6 +184,11 @@ export function Field({ onTrace }: { onTrace: () => void }) {
         {untouched ? (
           <button type="button" className="btn" onClick={desk.startBlank}>
             Start your own
+          </button>
+        ) : null}
+        {wanted && wanted !== next ? (
+          <button type="button" className="btn field-lack" onClick={() => desk.select(wanted)}>
+            {t("Draw {glyph}", { glyph: wanted })}
           </button>
         ) : null}
         {next && !untouched ? (

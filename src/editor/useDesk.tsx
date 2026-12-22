@@ -15,7 +15,7 @@ import { before as shelf, draft, type FromHome, fromHome } from "@/site/handover
 import { remember } from "@/site/returning";
 import { useLocale } from "@/use-locale";
 import { type Live, useLive } from "./live";
-import { allCharacters, changedLetter, drawnCount, isDrawn, ownWork, sampleWork, type Work, withLetter, withLetters, withPen, withSides } from "./work";
+import { allCharacters, changedLetter, drawnCount, isDrawn, missingIn, ownWork, sampleWork, type Work, withLetter, withLetters, withPen, withSides } from "./work";
 
 export type View = { readonly guides: boolean; readonly model: boolean; readonly neighbours: boolean };
 export type Tab = "draw" | "letters" | "text" | "spacing";
@@ -52,6 +52,8 @@ export type Desk = {
   readonly step: (by: 1 | -1) => void;
   /** The next character that nobody has drawn, in the order in which they are quickest to draw. */
   readonly next: string | null;
+  /** Characters of the sample text that the font does not have yet. */
+  readonly missing: readonly string[];
 
   readonly tool: Tool;
   readonly setTool: (tool: Tool) => void;
@@ -232,6 +234,8 @@ function useMakeDesk(): Desk {
     return [...drawingOrder.slice(from + 1), ...drawingOrder.slice(0, from + 1)].find((character) => character !== current && !isDrawn(work.letters[character])) ?? null;
   }, [work.letters, current]);
 
+  const missing = useMemo(() => (live ? missingIn(work.text, live.face.glyphs) : []), [live, work.text]);
+
   const setLetter = useCallback((to: Letter, label?: string) => change((now) => withLetter(now, current, to), label && `${label} ${current}`), [change, current]);
   const picked = useMemo(() => (picks.of === current && picks.parts.size ? new Set([...picks.parts].filter((part) => part < letter.length)) : nothing), [picks, current, letter.length]);
   const drop = useCallback(() => setPicks({ of: "", parts: nothing }), []);
@@ -257,6 +261,7 @@ function useMakeDesk(): Desk {
     select,
     step: (by) => setCurrent(all[(all.indexOf(current) + by + all.length) % all.length]),
     next,
+    missing,
 
     tool,
     setTool: (to) => {

@@ -6,7 +6,7 @@ import { derived } from "./derive";
 import { type Letter, type Outline, outlineOf } from "./letter";
 import { bearingsOf, kernOf, type Profile, profileOf, type Zone } from "./spacing";
 import { otherForms, varied } from "./vary";
-import { boxOf, type Contour, mapContour } from "./vector";
+import { type Box, boxOf, type Contour, mapContour } from "./vector";
 
 export type Spacing = {
   /** Look at the shapes for the space around a letter. Otherwise every letter gets the same margins. */
@@ -64,6 +64,11 @@ export function automaticSides(outline: Outline, zone: Zone, spacing: Spacing): 
 const lively = /[\p{L}\p{Nd}]/u;
 /** Signs that stand alone. Pairs with them are not worth a correction. */
 const quiet = /[©®™°¹²³¼½¾±×÷−·•|^{}\\´`]/u;
+/** An accent goes up and down with the letter that carries it. */
+const along = (mark: Piece, before: Box, after: Box): Piece => {
+  const above = (mark.outline.box.bottom + mark.outline.box.top) / 2 + mark.dy > (before.bottom + before.top) / 2;
+  return { ...mark, dy: mark.dy + Math.round(above ? after.top - before.top : after.bottom - before.bottom) };
+};
 /** Ink of two forms stands at least this part of the space apart. */
 const least = 0.3;
 /** A kerning table reaches this far. Nobody draws that many shapes, but a file could hold them. */
@@ -126,7 +131,7 @@ export function* casting(letters: Readonly<Record<string, Letter>>, spacing: Spa
       group = profiles.length;
       groupOf.set(character, group);
     }
-    const forms = others.length ? others.map((other) => placed([{ ...pieces[0], outline: other.outline }, ...pieces.slice(1)], other.outline, other.left, other.right)) : undefined;
+    const forms = others.length ? others.map((other) => placed([{ ...pieces[0], outline: other.outline }, ...pieces.slice(1).map((mark) => along(mark, whole.box, other.outline.box))], other.outline, other.left, other.right)) : undefined;
     glyphs.set(character, { character, ...placed(pieces, whole, left, right), made, group, forms });
   };
 

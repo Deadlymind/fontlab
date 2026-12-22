@@ -1,7 +1,7 @@
 "use client";
 // The blue band: a text of your own in the font as it is now, and the space between its letters.
 import { RotateCcw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Dial } from "@/board/Dial";
 import { kernBetween, usualSpacing } from "@/engine/face";
 import { limits } from "@/engine/project";
@@ -9,15 +9,21 @@ import { plural, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Pairs, signed } from "./Pairs";
 import { useDesk } from "./useDesk";
-import { drawnCount, missingIn, withPair, withSides, withSpacing } from "./work";
+import { useMedia } from "./useMedia";
+import { drawnCount, withPair, withSides, withSpacing } from "./work";
+
+export const lacking = (count: number): string => plural(count, "{count} character of your text is not drawn yet.", "{count} characters of your text are not drawn yet.");
 
 export function Line() {
   useLocale();
-  const { work, live, untouched, change, select, tab, setTab, current, sides, moveSide } = useDesk();
+  const { work, live, untouched, change, select, missing, tab, setTab, current, sides, moveSide } = useDesk();
   const [mode, setMode] = useState<"text" | "spacing">("text");
-  const [size, setSize] = useState(72);
+  const [chosen, setSize] = useState<number | null>(null);
   const [pair, setPair] = useState<string | null>(null);
-  const missing = useMemo(() => (live ? missingIn(work.text, live.face.glyphs) : []), [live, work.text]);
+  // A low window has room for one line. The sample text fits on it, until somebody picks another size.
+  const low = useMedia("(min-width: 1000px) and (max-height: 800px)");
+  const narrow = useMedia("(max-width: 1240px)");
+  const size = chosen ?? (low ? (narrow ? 50 : 64) : 72);
   const { spacing } = work;
   // On a phone the tabs at the bottom choose between the two.
   const shown = tab === "spacing" || tab === "text" ? tab : mode;
@@ -72,7 +78,7 @@ export function Line() {
           <div className="line-missing" role="status">
             {missing.length ? (
               <>
-                <p>{plural(missing.length, "{count} character of this text is not drawn yet.", "{count} characters of this text are not drawn yet.")}</p>
+                <p>{lacking(missing.length)}</p>
                 <button type="button" className="btn" onClick={() => select(missing[0])}>
                   {t("Draw {glyph}", { glyph: missing[0] })}
                 </button>
@@ -84,7 +90,7 @@ export function Line() {
         <>
           <div className="line-pairs">
             {drawnCount(work) ? null : <p>Draw a letter first. The space around it shows here.</p>}
-            {live && drawnCount(work) ? <Pairs face={live.face} size={Math.max(96, size)} picked={pair} onPick={setPair} /> : null}
+            {live && drawnCount(work) ? <Pairs face={live.face} size={Math.max(low ? 72 : 96, size)} picked={pair} onPick={setPair} /> : null}
           </div>
           <div className="line-pair">
             <label className="switch">
@@ -107,7 +113,7 @@ export function Line() {
               <p className="small">Drag the white between two letters to move them.</p>
             )}
             {sides ? (
-              <div className="line-set">
+              <div className="line-set line-sides">
                 <Dial label={t("Left of {glyph}", { glyph: current })} value={Math.round(sides[0])} min={limits.side[0]} max={limits.side[1]} onChange={(value) => moveSide(0, value - sides[0])} />
                 <Dial label={t("Right of {glyph}", { glyph: current })} value={Math.round(sides[1])} min={limits.side[0]} max={limits.side[1]} onChange={(value) => moveSide(1, value - sides[1])} />
                 {current in spacing.sides ? (

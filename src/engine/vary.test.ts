@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { Piece } from "./derive";
 import { cast, castFor, setLine, together, usualSpacing } from "./face";
 import { outlineOf } from "./letter";
 import { profileOf } from "./spacing";
@@ -72,6 +73,9 @@ it("gives other forms to letters and digits, and to nothing that should look the
   const [plain, accented] = ["e", "é"].map((character) => face.glyphs.get(character)?.forms?.[0]);
   expect(accented?.pieces[0].outline).toBe(plain?.pieces[0].outline);
   expect(accented?.pieces[1].outline).toBe(face.glyphs.get("é")?.pieces[1].outline);
+  // It keeps its distance from the letter below it.
+  const space = (pieces: readonly Piece[] = []) => pieces[1].outline.box.bottom + pieces[1].dy - pieces[0].outline.box.top - pieces[0].dy;
+  expect(Math.abs(space(accented?.pieces) - space(face.glyphs.get("é")?.pieces))).toBeLessThan(1.5);
 });
 
 it("lets the forms take turns, also across one space", () => {

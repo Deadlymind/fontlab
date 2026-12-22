@@ -10,7 +10,7 @@ body:has(.studio) {
 }
 .studio {
   display: grid;
-  grid-template: "bar bar bar" auto "pens field letters" minmax(0, 1fr) "line line line" auto / minmax(216px, 250px) minmax(0, 1fr) minmax(336px, 404px);
+  grid-template: "bar bar bar" auto "pens field letters" minmax(0, 1fr) "line line line" auto / minmax(216px, 250px) minmax(0, 1fr) clamp(336px, 30vw, 476px);
   height: max(100dvh - 64px, 560px);
   background: var(--sheet);
 }
@@ -211,7 +211,8 @@ body:has(.studio) {
 .field {
   grid-area: field;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  /* One column that never grows with a long word in the strip below the sheet. */
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   min-height: 0;
   background: var(--sheet);
 }
@@ -359,9 +360,10 @@ body:has(.studio) {
 [dir="rtl"] .letters {
   padding: 12px 20px 16px var(--side);
 }
-.letters-count {
+/* In the font itself: its own digits step in as soon as they are drawn. */
+.letters-count.hand {
+  font-family: "Working Hand", "House Hand", var(--sans);
   font-size: 2.75rem;
-  font-variant-numeric: tabular-nums;
 }
 .letters-sheet {
   display: grid;
@@ -373,9 +375,10 @@ body:has(.studio) {
   font-weight: 540;
   line-height: 1.3;
 }
+/* Thirteen to a line: an alphabet fills exactly two. */
 .letters-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(33px, 1fr));
+  grid-template-columns: repeat(13, minmax(0, 1fr));
   direction: ltr;
 }
 .cell {
@@ -392,7 +395,7 @@ body:has(.studio) {
 .cell[data-drawn="true"] {
   padding: 0;
   color: var(--ink);
-  font: 400 1.9rem/1.2 "Working Hand", "House Hand", var(--sans);
+  font: 400 1.8125rem/1.25 "Working Hand", "House Hand", var(--sans);
 }
 .cell:hover {
   background: var(--pen-soft);
@@ -449,7 +452,7 @@ body:has(.studio) {
   color: var(--on-field);
 }
 .line[data-mode="spacing"] {
-  grid-template-columns: minmax(216px, 250px) minmax(0, 1fr) minmax(336px, 404px);
+  grid-template-columns: minmax(216px, 250px) minmax(0, 1fr) clamp(336px, 30vw, 476px);
 }
 .line ::selection {
   background: #ffffff;
@@ -489,7 +492,6 @@ body:has(.studio) {
   color: #ffffff;
 }
 .line-text {
-  position: relative;
   display: grid;
   min-height: 194px;
 }
@@ -500,7 +502,8 @@ body:has(.studio) {
   padding: 0.16em var(--side) 0.1em 0.1em;
   border: 0;
   outline-offset: -4px;
-  background: repeating-linear-gradient(to bottom, transparent 0 calc(1.06em - 1.5px), var(--field-line) calc(1.06em - 1.5px) 1.06em, transparent 1.06em calc(1.2em + 0.16em)) local 0 0 / 100% auto;
+  /* A rule under every line of the text, wherever it is scrolled to. */
+  background: linear-gradient(to bottom, transparent calc(100% - 1.5px), var(--field-line) 0) local 0 -0.14em / 100% 1.2em;
   color: #ffffff;
   caret-color: #ffffff;
   line-height: 1.2;
@@ -514,20 +517,9 @@ body:has(.studio) {
 .line-text textarea[data-house="true"] {
   font-family: "House Hand", var(--sans);
 }
+/* On a wide screen the strip under the drawing field says what is missing. */
 .line-missing {
-  position: absolute;
-  inset-block-end: 12px;
-  inset-inline-end: var(--side);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.line-missing p {
-  padding: 4px 8px;
-  background: var(--field);
-}
-.line-missing .btn {
-  white-space: nowrap;
+  display: none;
 }
 .line-pairs {
   max-height: min(40svh, 330px);
@@ -608,6 +600,9 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   .studio {
     grid-template-columns: 206px minmax(0, 1fr) 316px;
   }
+  .letters-grid {
+    grid-template-columns: repeat(auto-fill, minmax(33px, 1fr));
+  }
   .line,
   .line[data-mode="spacing"] {
     grid-template-columns: 206px minmax(0, 1fr);
@@ -625,26 +620,55 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   }
 }
 
-/* Low windows: the dials of the band stand side by side, so that the field keeps its height. */
+/* Low windows: the dials stand in one row above the text, so that the field keeps its height. */
 @media (min-width: 1000px) and (max-height: 800px) {
-  .line[data-mode="text"] {
-    grid-template-columns: 26rem minmax(0, 1fr);
+  .line {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .line[data-mode="text"] .line-side {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-content: start;
-    gap: 4px 24px;
+  .line[data-mode="spacing"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(35rem, 50vw));
   }
-  .line[data-mode="text"] .line-modes {
+  .line-side {
     grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px 36px;
+    padding-block: 4px 0;
+  }
+  .line-modes {
+    flex: none;
+    width: calc(250px - 2 * var(--side));
+    margin: 0;
+  }
+  .line-side .dial {
+    flex: 0 1 27rem;
+    grid-template-columns: minmax(0, max-content) minmax(72px, 1fr) auto;
+  }
+  .line-side .dial > label {
+    grid-column: auto;
   }
   .line-text {
-    min-height: 136px;
+    min-height: clamp(94px, 14.6svh, 118px);
   }
-  .line-pairs,
+  .line-text textarea {
+    padding-inline-start: var(--side);
+  }
+  .line-pairs {
+    max-height: 28svh;
+    padding: 6px 0 8px var(--side);
+  }
   .line-pair {
-    max-height: 34svh;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 28px;
+    max-height: 28svh;
+    padding-block: 2px 10px;
+  }
+  .line-sides {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .field-bar {
+    inset-block-start: 0;
   }
   .field-foot {
     min-height: 54px;
@@ -767,15 +791,19 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
     padding-inline: var(--side);
   }
   .line-missing {
-    position: static;
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
     padding: 0 var(--side) 14px;
   }
-  .line-missing p {
-    padding: 0;
-  }
-  .field-note:empty {
+  .line-missing:empty,
+  .field-lack,
+  .field-note:is(:empty, :has(.field-lack)) {
     display: none;
+  }
+  .field-bar {
+    inset-block-start: 0;
   }
   .field-live {
     display: block;

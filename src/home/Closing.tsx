@@ -21,7 +21,7 @@ export function Closing() {
   return (
     <section className="closing">
       <h2 className="hand" translate="no">
-        {plural(left, "{count} letter to go", "{count} letters to go")}
+        {plural(left, "{count} character to go", "{count} characters to go")}
       </h2>
       <div>
         <p className="hand closing-made" lang="en" translate="no">

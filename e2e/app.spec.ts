@@ -115,7 +115,7 @@ test("every section of the front page shows something real", async ({ page }) =>
   await expect.poll(forms).toBe(7);
 
   await page.locator(".paper").getByRole("button", { name: "Read this photo" }).click();
-  await expect(page.locator(".paper [role=status]")).toHaveText(/^87 letters read in [\d.]+ seconds\.$/, { timeout: 40_000 });
+  await expect(page.locator(".paper [role=status]")).toHaveText(/^87 characters read in [\d.]+ seconds\.$/, { timeout: 40_000 });
   await page.waitForTimeout(1400);
   await near(".paper", "section-paper");
   await page.getByRole("button", { name: "Open this font in the editor" }).click();
@@ -142,6 +142,14 @@ test("front page and editor hold at every width", async ({ page }) => {
       await settle(page, 700);
       expect(await overflow(page), `${name} at ${width}`).toEqual([]);
       await shoot(page, `${name}-${width}`);
+      // The way on is part of the first screen, in every window.
+      if (name === "home") await expect(page.getByRole("link", { name: "Draw the whole alphabet" }).first(), `button at ${width}`).toBeInViewport({ ratio: 1 });
+      if (name === "editor" && width >= 1000) {
+        await page.locator(".line").getByRole("button", { name: "Spacing" }).click();
+        await settle(page, 300);
+        expect(await overflow(page), `spacing at ${width}`).toEqual([]);
+        await shoot(page, `editor-spacing-${width}`);
+      }
     }
   }
 });
@@ -223,6 +231,12 @@ test("draws, undoes, redoes and downloads a font", async ({ page }) => {
   await expect(page.locator(".letters-count")).toHaveText("0 of 87");
   await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect(page.locator(".letters-count")).toHaveText("1 of 87");
+  // The strip below the field knows what the sample text still needs.
+  const strip = page.locator(".field-foot");
+  await expect(strip).toContainText("26 characters of your text are not drawn yet.");
+  await strip.getByRole("button", { name: "Draw M" }).click();
+  await expect(board(page)).toHaveAccessibleName("Drawing board for M");
+  await page.getByRole("button", { name: "Edit a", exact: true }).click();
   await page.getByRole("button", { name: "Next: b" }).click();
   await draw(page, board(page), upright);
   await page.getByRole("textbox", { name: "Preview text" }).fill("abba bab");
@@ -283,11 +297,11 @@ test("reads our sample sheet and takes its letters", async ({ page }) => {
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Download PDF" }).click()]);
   expect((await bytes(download)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
   await dialog.getByRole("button", { name: "Try it with our sample" }).click();
-  await expect(dialog.getByText("87 letters were found.", { exact: false })).toBeVisible({ timeout: 40_000 });
+  await expect(dialog.getByText("87 characters were found.", { exact: false })).toBeVisible({ timeout: 40_000 });
   await settle(page, 300);
   await shoot(page, "paper-review");
   await dialog.getByRole("button", { name: "Keep a", exact: true }).click();
-  await dialog.getByRole("button", { name: "Use 86 letters" }).click();
+  await dialog.getByRole("button", { name: "Use 86 characters" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator(".letters-count")).toHaveText("86 of 87");
   await settle(page, 1200);
@@ -406,12 +420,16 @@ test("picks up a stroke, moves it and changes its pen", async ({ page }) => {
 
 test("works on a phone", async ({ browser }) => {
   const context = await browser.newContext({ viewport: sizes.phone, hasTouch: true, isMobile: true, locale: "en-US", serviceWorkers: "block", acceptDownloads: true });
+  context.setDefaultTimeout(10_000);
   const page = await context.newPage();
   const problems = watch(page);
   await editor(page, "/editor/#own");
   await settle(page, 600);
   await shoot(page, "phone-draw");
   await draw(page, board(page), round);
+  // The word around the letter now stands below the sheet, and must not widen the page.
+  await expect(page.locator(".field-live")).toBeVisible();
+  expect(await overflow(page)).toEqual([]);
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Redo" }).click();
   await page.getByRole("button", { name: "Characters", exact: true }).click();
