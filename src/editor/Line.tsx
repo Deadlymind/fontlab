@@ -65,6 +65,7 @@ export function Line() {
             value={work.text}
             aria-label={t("Preview text")}
             translate="no"
+            rows={1}
             maxLength={2000}
             spellCheck={false}
             data-user-content=""
@@ -89,8 +90,13 @@ export function Line() {
       ) : (
         <>
           <div className="line-pairs">
-            {drawnCount(work) ? null : <p>Draw a letter first. The space around it shows here.</p>}
-            {live && drawnCount(work) ? <Pairs face={live.face} size={Math.max(low ? 72 : 96, size)} picked={pair} onPick={setPair} /> : null}
+            {!drawnCount(work) ? (
+              <p>Draw a letter first. The space around it shows here.</p>
+            ) : live ? (
+              <Pairs face={live.face} size={Math.max(low ? 72 : 96, size)} picked={pair} onPick={setPair} />
+            ) : (
+              <p className="line-wait">Measuring the letters</p>
+            )}
           </div>
           <div className="line-pair">
             <label className="switch">

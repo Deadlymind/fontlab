@@ -146,6 +146,7 @@ test("front page and editor hold at every width", async ({ page }) => {
       if (name === "home") await expect(page.getByRole("link", { name: "Draw the whole alphabet" }).first(), `button at ${width}`).toBeInViewport({ ratio: 1 });
       if (name === "editor" && width >= 1000) {
         await page.locator(".line").getByRole("button", { name: "Spacing" }).click();
+        await expect(page.locator(".pairs svg").first()).toBeVisible();
         await settle(page, 300);
         expect(await overflow(page), `spacing at ${width}`).toEqual([]);
         await shoot(page, `editor-spacing-${width}`);
@@ -177,7 +178,10 @@ test("the letter goes along to the editor", async ({ page }) => {
   await page.waitForURL("**/editor/**");
   await expect(page.locator(".letters-count")).toHaveText("1 of 87");
   await expect(board(page)).toHaveAccessibleName("Drawing board for b");
-  await settle(page, 600);
+  // The specimen and the text below show it too, as soon as the font is made.
+  await expect(page.locator(".cell[data-character=a]")).toHaveAttribute("data-drawn", "true");
+  await expect(page.locator(".field-foot")).toContainText("26 characters of your text are not drawn yet.");
+  await settle(page, 400);
   await shoot(page, "editor-from-home");
 });
 

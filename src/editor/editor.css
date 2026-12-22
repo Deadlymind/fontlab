@@ -526,6 +526,15 @@ body:has(.studio) {
   padding: 12px 0 14px 8px;
   overflow-y: auto;
 }
+/* Only where it takes longer than a moment. */
+.line-wait {
+  animation: wait 1ms 0.4s both;
+}
+@keyframes wait {
+  from {
+    visibility: hidden;
+  }
+}
 .pairs svg {
   overflow: visible;
 }
@@ -780,6 +789,7 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   }
   .line-text {
     flex: 1;
+    grid-template-rows: minmax(0, 1fr) auto;
     min-height: 260px;
   }
   .line-text textarea {
@@ -796,6 +806,9 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
     align-items: center;
     gap: 10px 14px;
     padding: 0 var(--side) 14px;
+  }
+  .line-missing p {
+    flex: 1 1 13rem;
   }
   .line-missing:empty,
   .field-lack,

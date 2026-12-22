@@ -9,10 +9,13 @@ import { drawnCount, type Work } from "./work";
 
 export type Live = { readonly work: Work; readonly face: Face };
 
-/** The newest finished font. While a dial is being dragged it follows as fast as this device can. */
-export function useLive(work: Work): Live | null {
+/**
+ * The newest finished font. While a dial is being dragged it follows as fast as this device can.
+ * With null it waits: a sample that is about to make room for a draft is not worth the work.
+ */
+export function useLive(work: Work | null): Live | null {
   const [live, setLive] = useState<Live | null>(null);
-  const wanted = useRef(work);
+  const wanted = useRef<Work>(undefined);
   const latest = useRef<Face>(undefined);
   const busy = useRef(false);
   const stop = useRef<AbortController>(undefined);
@@ -28,13 +31,14 @@ export function useLive(work: Work): Live | null {
   }, []);
 
   useEffect(() => {
+    if (!work) return;
     wanted.current = work;
     if (busy.current) return;
     busy.current = true;
     const signal = stop.current?.signal;
     const follow = async () => {
       let before: Live | null = null;
-      while (before?.work !== wanted.current) {
+      while (wanted.current && before?.work !== wanted.current) {
         const now: Work = wanted.current;
         const face: Face = await inSlices(casting(now.letters, now.spacing, 1, before?.face ?? latest.current), { signal, budget: 9 });
         latest.current = face;

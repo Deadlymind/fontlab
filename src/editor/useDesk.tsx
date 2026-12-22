@@ -124,7 +124,7 @@ function useMakeDesk(): Desk {
   const [kept, setKept] = useState<Kept | null>(null);
   const [opening, setOpening] = useState(true);
   const [paper, setPaper] = useState(false);
-  const live = useLive(work);
+  const live = useLive(opening ? null : work);
   const untouched = work === pristine;
   const letter = work.letters[current] ?? none;
 

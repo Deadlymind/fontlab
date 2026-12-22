@@ -87,6 +87,14 @@ body {
   font: 400 17px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
+/* Lines end between phrases in Japanese and between words in Korean. */
+body:lang(ja) {
+  line-break: strict;
+  word-break: auto-phrase;
+}
+body:lang(ko) {
+  word-break: keep-all;
+}
 main {
   flex: 1;
   outline: 0;
