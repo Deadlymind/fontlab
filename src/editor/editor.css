@@ -629,8 +629,54 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   }
 }
 
+/* The three pens stand side by side where the column is short, or as wide as the page. */
+@media (max-width: 999px), (max-height: 880px) {
+  .pens-kinds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pens-kinds label {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    padding: 5px 8px 8px;
+    text-align: center;
+  }
+  .pens-kinds svg {
+    order: 0;
+  }
+}
+
 /* Low windows: the dials stand in one row above the text, so that the field keeps its height. */
+@media (min-width: 1000px) and (max-height: 880px) {
+  .pens-kinds label {
+    min-height: 0;
+    padding: 4px 1px 7px;
+  }
+  .pens-kinds svg {
+    height: 32px;
+  }
+  .pens-kinds span {
+    font-size: 0.8125rem;
+  }
+}
 @media (min-width: 1000px) and (max-height: 800px) {
+  .pens {
+    gap: 8px;
+    padding-block: 6px 8px;
+  }
+  .pens-tools button {
+    padding-block: 7px 6px;
+  }
+  .pens-dials {
+    gap: 2px;
+  }
+  .pens .dial {
+    row-gap: 0;
+    line-height: 1.35;
+  }
+  .pens-ink legend {
+    margin-block-end: 3px;
+  }
   .line {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -742,17 +788,6 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   }
   .pens {
     gap: 14px;
-  }
-  .pens-kinds {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .pens-kinds label {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 5px 8px 8px;
-    text-align: center;
-  }
-  .pens-kinds svg {
-    order: 0;
   }
   .pens-dials {
     grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));

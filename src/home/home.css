@@ -464,7 +464,7 @@
 .paper-flat circle {
   fill: none;
   stroke: var(--guide);
-  stroke-width: 9;
+  stroke-width: 8;
 }
 .paper-text {
   display: grid;

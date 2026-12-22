@@ -28,6 +28,8 @@ async function draw(page: Page, board: Locator, points: readonly Point[]): Promi
 }
 // An a: the bowl, up to the shoulder, and down into the foot.
 const round: readonly Point[] = [[0.64, 0.46], [0.54, 0.4], [0.4, 0.45], [0.31, 0.6], [0.36, 0.735], [0.5, 0.71], [0.61, 0.58], [0.66, 0.42], [0.63, 0.6], [0.65, 0.72], [0.74, 0.69]];
+/** The same a on the front page, where the board shows only the room of one letter. */
+const large = round.map(([x, y]): Point => [0.5 + (x - 0.525) * 1.55, (1200 * y - 140) / 992]);
 const upright: readonly Point[] = [[0.42, 0.13], [0.39, 0.4], [0.37, 0.7], [0.4, 0.5], [0.52, 0.42], [0.62, 0.5], [0.58, 0.68], [0.46, 0.74], [0.37, 0.69]];
 
 const editor = async (page: Page, path = "/editor/") => {
@@ -68,7 +70,7 @@ test("the front page is set in the letter that a visitor draws", async ({ page }
   await page.goto("/");
   await settle(page, 1800);
   await shoot(page, "home-missing");
-  await draw(page, board(page), round);
+  await draw(page, board(page), large);
   await expect(page.locator(".missing-tools [role=status]")).toHaveText(/^\d+ letters on this page are now yours\.$/);
   await page.waitForTimeout(900);
   await shoot(page, "home-drawn");
@@ -145,6 +147,8 @@ test("front page and editor hold at every width", async ({ page }) => {
       // The way on is part of the first screen, in every window.
       if (name === "home") await expect(page.getByRole("link", { name: "Draw the whole alphabet" }).first(), `button at ${width}`).toBeInViewport({ ratio: 1 });
       if (name === "editor" && width >= 1000) {
+        // Every setting of the pen is in sight without scrolling.
+        await expect(page.locator(".pens .dial").last(), `dials at ${width}`).toBeInViewport({ ratio: 1 });
         await page.locator(".line").getByRole("button", { name: "Spacing" }).click();
         await expect(page.locator(".pairs svg").first()).toBeVisible();
         await settle(page, 300);
@@ -224,6 +228,7 @@ test("draws, undoes, redoes and downloads a font", async ({ page }) => {
   await editor(page);
   await settle(page, 900);
   await shoot(page, "editor-sample");
+  await expect(page.locator(".pens-ink .btn").last()).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".letters-count")).toHaveText("87 of 87");
   await page.getByRole("button", { name: "Start your own" }).click();
   await expect(page.locator(".letters-count")).toHaveText("0 of 87");

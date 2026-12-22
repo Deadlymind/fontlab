@@ -100,7 +100,7 @@ export function Paper() {
             {sheet ? (
               <svg viewBox="0 0 1320 1720" aria-hidden="true">
                 {sheet.corners.map(([x, y]) => (
-                  <circle key={`${x} ${y}`} cx={x * 1320} cy={y * 1720} r={39} />
+                  <circle key={`${x} ${y}`} cx={x * 1320} cy={y * 1720} r={31} />
                 ))}
               </svg>
             ) : null}

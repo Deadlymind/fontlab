@@ -429,16 +429,20 @@ a:hover {
   grid-column: 1 / -1;
   font-weight: 530;
 }
-.dial input[type="number"],
-.dial output {
+.dial input[type="number"] {
   width: 4.6em;
   min-height: 40px;
-  padding: 6px 8px;
+  padding: 6px 4px;
   border: 1.5px solid var(--edge-line);
   border-radius: 0;
   background: var(--sheet);
   font-variant-numeric: tabular-nums;
-  text-align: end;
+  text-align: center;
+  appearance: textfield;
+}
+.dial input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
 }
 input[type="range"] {
   --at: 50%;
