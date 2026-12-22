@@ -26,4 +26,4 @@ export function pageMetadata(path: string, title: string, description: string = 
 
 const card = { url: "/social/en.png", width: 1200, height: 630 };
 export const openGraph = { siteName: product.name, title: product.name, description: product.headline, url: product.url, type: "website", images: [card] };
-export const twitter = { card: "summary_large_image", title: product.name, description: product.headline, images: [card.url] } as const;
+export const twitter = { card: "summary_large_image" as const, title: product.name, description: product.headline, images: [card.url] };

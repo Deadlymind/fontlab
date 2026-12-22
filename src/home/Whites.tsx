@@ -52,7 +52,7 @@ export function Whites() {
       <div className="whites-tools">
         <Dial label="White between letters" value={space} min={0} max={200} onChange={setSpace} />
         <label className="switch" htmlFor={id}>
-          <input id={id} type="checkbox" role="switch" checked={kerning} onChange={(event) => setKerning(event.currentTarget.checked)} />
+          <input id={id} type="checkbox" checked={kerning} onChange={(event) => setKerning(event.currentTarget.checked)} />
           Kerning
         </label>
       </div>

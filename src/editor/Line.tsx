@@ -38,14 +38,14 @@ export function Line() {
   return (
     <section className="line" aria-label={t("Preview text")} data-panel="text" data-mode={shown}>
       <div className="line-side">
-        <div className="line-modes" role="group" aria-label={t("View")}>
+        <fieldset className="line-modes" aria-label={t("View")}>
           <button type="button" aria-pressed={shown === "text"} onClick={() => turn("text")}>
             Text
           </button>
           <button type="button" aria-pressed={shown === "spacing"} onClick={() => turn("spacing")}>
             Spacing
           </button>
-        </div>
+        </fieldset>
         {shown === "text" ? (
           <Dial label="Size" value={size} min={20} max={200} onChange={setSize} />
         ) : (
@@ -87,7 +87,7 @@ export function Line() {
           <div className="line-pairs">{live ? <Pairs face={live.face} size={Math.max(96, size)} picked={pair} onPick={setPair} /> : null}</div>
           <div className="line-pair">
             <label className="switch">
-              <input type="checkbox" role="switch" checked={spacing.kerning} onChange={(event) => change((now) => withSpacing(now, { kerning: event.currentTarget.checked }))} />
+              <input type="checkbox" checked={spacing.kerning} onChange={(event) => change((now) => withSpacing(now, { kerning: event.currentTarget.checked }))} />
               Kerning
             </label>
             {pair && first && second ? (

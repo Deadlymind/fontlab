@@ -50,11 +50,11 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   }, [face, work.text, work.spacing.space, size, room]);
 
   const set = (pair: string, value: number) => change((now) => withPair(now, pair, within(value)), `pair ${pair}`);
-  const valueOf = (pair: string) => work.spacing.pairs[pair] ?? kernBetween(face, pair[0], [...pair].at(-1) ?? "");
+  const kernNow = (pair: string) => work.spacing.pairs[pair] ?? kernBetween(face, pair[0], [...pair].at(-1) ?? "");
   const press = (event: KeyboardEvent, pair: string) => {
     const by = event.shiftKey ? 20 : 4;
     const way = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0;
-    if (way) set(pair, valueOf(pair) + way * by);
+    if (way) set(pair, kernNow(pair) + way * by);
     else if (event.key === "Delete" || event.key === "Backspace") change((now) => withPair(now, pair, null));
     else return;
     event.preventDefault();
@@ -63,7 +63,7 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   const down = (event: PointerEvent<SVGRectElement>, pair: string) => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointer: event.pointerId, pair, x: event.clientX, from: valueOf(pair) };
+    drag.current = { pointer: event.pointerId, pair, x: event.clientX, from: kernNow(pair) };
     onPick(pair);
   };
   const move = (event: PointerEvent<SVGRectElement>) => {
@@ -79,7 +79,7 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   return (
     <div ref={box} className="pairs" translate="no" data-user-content="">
       {lines.map(({ line, width, letters, pairs }, row) => (
-        <svg key={`${row} ${line}`} viewBox={`0 -800 ${Math.max(1, width)} 1080`} style={{ width: `${(width / 1000) * size}px`, height: `${size * 1.08}px` }} role="group" aria-label={line}>
+        <svg key={`${row} ${line}`} viewBox={`0 -800 ${Math.max(1, width)} 1080`} style={{ width: `${(width / 1000) * size}px`, height: `${size * 1.08}px` }}>
           {pairs.map(({ at, pair, white, kern }) => (
             <path key={at} className="pairs-white" d={white.path} data-moved={kern !== 0} data-own={pair in work.spacing.pairs} data-picked={pair === picked} />
           ))}

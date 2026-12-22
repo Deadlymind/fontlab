@@ -28,7 +28,8 @@ export function Closing() {
           {made}
         </p>
         <p className="lead">Accents, quotes, fractions and the euro sign are made from what you draw. The download is an ordinary font file: install it, put it on a website, or send it to someone.</p>
-        <a className="btn btn-main btn-large" href="/editor/#own" onClick={open}>
+        {/* biome-ignore lint/a11y/useValidAnchor: an ordinary link that also takes the letter along */}
+          <a className="btn btn-main btn-large" href="/editor/#own" onClick={open}>
           Draw the whole alphabet
         </a>
       </div>

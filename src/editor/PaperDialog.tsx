@@ -309,7 +309,6 @@ function Review({ letters, onUse, onBack }: { letters: readonly ReadLetter[]; on
           <label className="switch">
             <input
               type="checkbox"
-              role="switch"
               checked={found.some(([character]) => mine(character) && !left.has(character))}
               onChange={(event) => {
                 const on = event.currentTarget.checked;

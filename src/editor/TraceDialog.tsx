@@ -77,7 +77,7 @@ export function TraceDialog({ file, onClose }: { file: File; onClose: () => void
       <div className="trace-tools">
         <Dial label="Ink threshold" value={level} min={5} max={95} onChange={setLevel} disabled={!grey} />
         <label className="switch">
-          <input type="checkbox" role="switch" checked={turned} disabled={!grey} onChange={(event) => setTurned(event.currentTarget.checked)} />
+          <input type="checkbox" checked={turned} disabled={!grey} onChange={(event) => setTurned(event.currentTarget.checked)} />
           Invert
         </label>
         <label className="trace-which">

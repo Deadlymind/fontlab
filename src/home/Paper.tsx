@@ -94,7 +94,7 @@ export function Paper() {
       <div className="paper-photo">
         <div ref={figure} className="paper-frame">
           <div className="paper-flat" data-flat={flat !== null} style={flat ? { transform: flat } : undefined}>
-            <img src={samplePhoto} alt="Photo of a paper sheet on a table. Each of its 87 boxes holds one handwritten character." width={1320} height={1720} loading="lazy" decoding="async" />
+            <img src={samplePhoto} alt="A paper sheet on a table, seen from an angle. Each of its 87 boxes holds one handwritten character." width={1320} height={1720} loading="lazy" decoding="async" />
             {sheet ? (
               <svg viewBox="0 0 1320 1720" aria-hidden="true">
                 {sheet.corners.map(([x, y]) => (

@@ -38,14 +38,14 @@ export function Pens() {
   const lines = useMemo(() => pens.map((one) => ({ ...one, line: sampleLine({ ...pen, pen: one.pen }) })), [pen]);
   return (
     <section className="pens" aria-label={t("Pen")} data-panel="draw">
-      <div className="pens-tools" role="group" aria-label={t("Tools")}>
+      <fieldset className="pens-tools" aria-label={t("Tools")}>
         {tools.map(({ tool: one, title, Icon }) => (
           <button key={one} type="button" aria-pressed={tool === one} onClick={() => setTool(one)}>
             <Icon size={20} aria-hidden="true" />
             {title}
           </button>
         ))}
-      </div>
+      </fieldset>
       <fieldset className="pens-kinds">
         <legend className="sr-only">Pen</legend>
         {lines.map(({ pen: kind, title, line }) => (

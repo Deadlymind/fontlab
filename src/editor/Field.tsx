@@ -58,7 +58,7 @@ function Switch({ name, children }: { name: keyof View; children: ReactNode }) {
   const { view, setView } = useDesk();
   return (
     <label className="switch">
-      <input type="checkbox" role="switch" checked={view[name]} onChange={(event) => setView({ [name]: event.currentTarget.checked })} />
+      <input type="checkbox" checked={view[name]} onChange={(event) => setView({ [name]: event.currentTarget.checked })} />
       {children}
     </label>
   );

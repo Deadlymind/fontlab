@@ -137,6 +137,7 @@ export function Missing() {
         </div>
         <div className="missing-go">
           <a href="/editor/#paper">Or write it on paper</a>
+          {/* biome-ignore lint/a11y/useValidAnchor: an ordinary link that also takes the letter along */}
           <a className="btn btn-main btn-large" href="/editor/#own" onClick={open}>
             Draw the whole alphabet
           </a>

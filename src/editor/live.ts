@@ -35,8 +35,8 @@ export function useLive(work: Work): Live | null {
     const follow = async () => {
       let before: Live | null = null;
       while (before?.work !== wanted.current) {
-        const now = wanted.current;
-        const face = await inSlices(casting(now.letters, now.spacing, 1, before?.face ?? latest.current), { signal, budget: 9 });
+        const now: Work = wanted.current;
+        const face: Face = await inSlices(casting(now.letters, now.spacing, 1, before?.face ?? latest.current), { signal, budget: 9 });
         latest.current = face;
         if (drawnCount(now)) await install(families.working, openType(face, families.working), signal);
         else uninstall(families.working);
