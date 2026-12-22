@@ -319,6 +319,21 @@ test("reads our sample sheet and takes its letters", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("the button on a message takes back exactly what the message says", async ({ page }) => {
+  await editor(page, "/editor/#own");
+  await draw(page, board(page), round);
+  await page.getByRole("button", { name: "Project" }).click();
+  await page.getByRole("button", { name: "Load sample" }).click();
+  const count = page.locator(".letters-count");
+  await expect(count).toHaveText("87 of 87");
+  const message = page.locator(".k-toast", { hasText: "Opened the sample alphabet" });
+  await expect(message).toBeVisible();
+  // One more stroke, and only then the button.
+  await draw(page, board(page), upright);
+  await message.getByRole("button", { name: "Undo" }).click();
+  await expect(count).toHaveText("1 of 87");
+});
+
 test("says what is wrong with a photo without marks", async ({ page }) => {
   await editor(page, "/editor/#paper");
   const dialog = page.getByRole("dialog", { name: "Paper sheet" });
@@ -368,6 +383,12 @@ test("sets the space between two letters by hand", async ({ page }) => {
   await hold.focus();
   await page.keyboard.press("Delete");
   await expect.poll(async () => Number(await hold.getAttribute("aria-valuenow"))).toBe(before);
+  // The switch holds a nervous finger.
+  const kerning = page.locator(".line-pair").getByRole("checkbox", { name: "Kerning" });
+  for (let turn = 1; turn <= 6; turn += 1) {
+    await page.locator(".line-pair .switch").click();
+    await expect(kerning).toBeChecked({ checked: turn % 2 === 0 });
+  }
 });
 
 test("lets the forms of a letter take turns, on the page and in the file", async ({ page }) => {
@@ -531,4 +552,18 @@ test("opens a saved project and refuses other files", async ({ page }) => {
   await field.setInputFiles({ name: "other.json", mimeType: "application/json", buffer: Buffer.from('{"hello":"world"}') });
   await expect(page.getByText("This is not a FontLab project.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Font family" })).toHaveValue("Second Hand");
+});
+
+test.describe("without a connection", () => {
+  test.use({ serviceWorkers: "allow" });
+  test("the editor opens and still reads a photographed sheet", async ({ page, context }) => {
+    await editor(page);
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    await context.setOffline(true);
+    await page.goto("/");
+    await editor(page, "/editor/#paper");
+    const dialog = page.getByRole("dialog", { name: "Paper sheet" });
+    await dialog.locator("input[type=file]").setInputFiles("public/samples/filled-sheet.jpg");
+    await expect(dialog.getByText("87 characters were found.", { exact: false })).toBeVisible({ timeout: 40_000 });
+  });
 });

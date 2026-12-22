@@ -100,7 +100,14 @@ export function Line() {
           </div>
           <div className="line-pair">
             <label className="switch">
-              <input type="checkbox" checked={spacing.kerning} onChange={(event) => change((now) => withSpacing(now, { kerning: event.currentTarget.checked }))} />
+              <input
+                type="checkbox"
+                checked={spacing.kerning}
+                onChange={(event) => {
+                  const kerning = event.currentTarget.checked;
+                  change((now) => withSpacing(now, { kerning }));
+                }}
+              />
               Kerning
             </label>
             {pair && first && second ? (

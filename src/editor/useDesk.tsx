@@ -169,6 +169,12 @@ function useMakeDesk(): Desk {
     if (ready) remember(savedAt !== null);
   }, [ready, savedAt]);
 
+  /** For a message about a change: its button takes back this change, whatever was done since. */
+  const takeBack = useCallback(
+    (from: Work, to: Work) => ({ id: "desk", action: { label: t("Undo"), onClick: () => (shown.current === to ? back() : change(from)) } }),
+    [back, change],
+  );
+
   /** Puts another font on the desk. The one before stays within reach. */
   const replace = useCallback(
     (next: Work, on: string, message?: string) => {
@@ -181,9 +187,9 @@ function useMakeDesk(): Desk {
       stepping.current = false;
       change(next);
       setCurrent(on);
-      if (message) toast.success(message, own ? { action: { label: t("Undo"), onClick: () => back() } } : undefined);
+      if (message) toast.success(message, own ? takeBack(work, next) : { id: "desk" });
     },
-    [work, pristine, current, pen, view, change, back],
+    [work, pristine, current, pen, view, change, takeBack],
   );
 
   const takeLetters = useCallback<Desk["takeLetters"]>(
@@ -198,12 +204,13 @@ function useMakeDesk(): Desk {
         replace(fresh, name ? shown : rest(fresh.letters));
       } else if (name) replace(ownWork(name, work.text, letters), shown, t("Opened “{name}”", { name }));
       else {
-        change(withLetters(work, letters));
-        setCurrent(names.length === 1 ? shown : rest({ ...work.letters, ...letters }));
-        toast.success(t("Added to “{name}”", { name: work.name }), { action: { label: t("Undo"), onClick: () => back() } });
+        const added = withLetters(work, letters);
+        change(added);
+        setCurrent(names.length === 1 ? shown : rest(added.letters));
+        toast.success(t("Added to “{name}”", { name: work.name }), takeBack(work, added));
       }
     },
-    [untouched, work, change, back, replace],
+    [untouched, work, change, replace, takeBack],
   );
 
   // What the front page sent along. Once, after the draft of the last visit is back.
@@ -277,8 +284,9 @@ function useMakeDesk(): Desk {
       if (picked.size) change((now) => withLetter(now, current, letter.map((one, at) => (picked.has(at) ? reink([one], part)[0] : one))), `pen ${current}`);
     },
     inkAll: () => {
-      change((now) => withPen(now, pen));
-      toast.success(t("All letters are written with this pen now"), { action: { label: t("Undo"), onClick: () => back() } });
+      const inked = withPen(work, pen);
+      change(inked);
+      toast.success(t("All letters are written with this pen now"), takeBack(work, inked));
     },
     inkLetter: () => setLetter(reink(letter, pen)),
     view,
