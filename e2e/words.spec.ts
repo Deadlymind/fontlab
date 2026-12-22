@@ -17,7 +17,8 @@ const crowded = (page: Page) =>
   page.evaluate(() => {
     const front = [...document.querySelectorAll("dialog[open]:not([data-kit]), [popover]:popover-open:not([data-kit])")].at(-1) ?? document.body;
     const skipped = "[data-kit], svg, canvas, textarea, input, script, style, .sr-only, [aria-hidden=true]";
-    const inSight = (element: Element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions);
+    // Words for screen readers only stand in a box of one pixel.
+    const inSight = (element: Element) => element.clientWidth !== 1 && element.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions);
     const short = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
     const found = new Set<string>();
     const words: { text: string; element: Element; layer: Element | null; left: number; top: number; right: number; bottom: number }[] = [];
@@ -98,10 +99,10 @@ test("the pages have room for longer words", async ({ page }) => {
   }
 });
 
-test("the editor has room for longer words", async ({ page }) => {
-  test.setTimeout(240_000);
-  const { open, look } = await inLongWords(page);
-  for (const [width, height] of [[1280, 720], [1024, 768], [768, 1024], [390, 844]] as const) {
+for (const [width, height] of [[1280, 720], [1024, 768], [768, 1024], [390, 844]] as const) {
+  test(`the editor has room for longer words at ${width} pixels`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const { open, look } = await inLongWords(page);
     const small = width < 1000;
     await page.setViewportSize({ width, height });
     await open("/editor/");
@@ -138,6 +139,5 @@ test("the editor has room for longer words", async ({ page }) => {
     await page.locator(".paper-photo-in .plain").click();
     await expect(page.locator(".review")).toBeVisible({ timeout: 40_000 });
     await look(`editor-${width}-review`);
-    await page.keyboard.press("Escape");
-  }
-});
+  });
+}

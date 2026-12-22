@@ -28,6 +28,10 @@ function path(contours: readonly Contour[]): string {
 /** Widths of Helvetica from the space on, in thousandths of the font size. */
 const helvetica = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
 const isPlain = (text: string) => /^[ -~]*$/.test(text);
+/** What Helvetica can write of a text. */
+const plainOf = (text: string) => (isPlain(text) ? text : text.normalize("NFD").replace(/[^ -~]/g, ""));
+/** At a font size of 1. */
+const plainWidth = (plain: string) => [...plain].reduce((sum, character) => sum + helvetica[character.charCodeAt(0) - 32], 0) / 1000;
 
 export async function pdfFile(pages: readonly Page[], { title, words, date = new Date() }: { title: string; words?: DrawWords; date?: Date }): Promise<Uint8Array<ArrayBuffer>> {
   const objects: Uint8Array[] = [];
@@ -48,6 +52,14 @@ export async function pdfFile(pages: readonly Page[], { title, words, date = new
   put(font, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   const shapes = new Map<Outline, number>();
   const pictures = new Map<string, { id: number; picture: WordsPicture }>();
+  const measured = new Map<string, number>();
+  /** How wide words are at a font size of 1, whoever writes them. */
+  const widthOf = (text: string): number => {
+    if (isPlain(text) || !words) return plainWidth(plainOf(text));
+    const width = measured.get(text) ?? (words(text, 32)?.width ?? 0) / 32;
+    measured.set(text, width);
+    return width;
+  };
   const kids: number[] = [];
 
   for (const page of pages) {
@@ -88,9 +100,8 @@ export async function pdfFile(pages: readonly Page[], { title, words, date = new
         if (!text) return;
         const back = align === "middle" ? 0.5 : align === "end" ? 1 : 0;
         if (isPlain(text) || !words) {
-          const plain = isPlain(text) ? text : text.normalize("NFD").replace(/[^ -~]/g, "");
-          const width = [...plain].reduce((sum, character) => sum + helvetica[character.charCodeAt(0) - 32], 0) / 1000;
-          out += `BT ${colourOf(colour)} rg /F1 ${short(size * points)} Tf ${at(x - width * size * back, y)} Td (${plain.replace(/[\\()]/g, "\\$&")}) Tj ET\n`;
+          const plain = plainOf(text);
+          out += `BT ${colourOf(colour)} rg /F1 ${short(size * points)} Tf ${at(x - plainWidth(plain) * size * back, y)} Td (${plain.replace(/[\\()]/g, "\\$&")}) Tj ET\n`;
           return;
         }
         // 300 dots per inch, and at least 32 pixels for the font size.
@@ -110,6 +121,7 @@ export async function pdfFile(pages: readonly Page[], { title, words, date = new
         const width = picture.width * unit;
         out += `q ${colourOf(colour)} rg ${short(width * points)} 0 0 ${short(picture.height * unit * points)} ${at(x - width * back, y + (picture.height - picture.baseline) * unit)} cm /X${known.id} Do Q\n`;
       },
+      width: (text, size) => widthOf(text) * size,
     };
     page.paint(painter);
 

@@ -14,7 +14,7 @@ body:has(.studio) {
 @media (max-width: 1240px) {
   body:has(.studio) {
     --side: clamp(14px, 1.7vw, 16px);
-    --pens: 228px;
+    --pens: 236px;
     --letters: 316px;
   }
 }
@@ -119,10 +119,14 @@ body:has(.studio) {
   background: var(--ground);
   overflow-y: auto;
 }
-/* Equal columns, unless a word of another language needs more. */
 .pens-tools {
   display: grid;
-  grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  grid-template-columns: repeat(3, auto);
+}
+/* The words on small buttons stay in one piece. Where one needs more room, the others give it some of theirs. */
+.studio :is(.pens-tools button, .pens-kinds label, .line-modes button) {
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 .pens-tools button,
 .tabs button {
@@ -140,7 +144,7 @@ body:has(.studio) {
 }
 .pens-tools button {
   padding-inline: 1px;
-  font-size: 0.84375rem;
+  font-size: 0.8125rem;
 }
 .pens-tools button:hover {
   color: var(--pen);
@@ -503,7 +507,7 @@ body:has(.studio) {
 }
 .line-modes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
   margin-block-end: 4px;
 }
 .line-modes button {
@@ -598,6 +602,7 @@ body:has(.studio) {
 .line-pair {
   display: grid;
   align-content: start;
+  align-items: start;
   gap: 10px;
   max-height: min(40svh, 330px);
   padding: 10px var(--side) 16px 20px;
@@ -654,9 +659,6 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   }
 }
 @media (max-width: 1240px) {
-  .pens-tools button {
-    font-size: 0.8125rem;
-  }
   .letters-grid {
     grid-template-columns: repeat(auto-fill, minmax(33px, 1fr));
   }

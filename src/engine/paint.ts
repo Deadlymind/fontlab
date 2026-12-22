@@ -12,11 +12,42 @@ export type Painter = {
   shape(outline: Outline, x: number, y: number, size: number, colour: string): void;
   /** Words of the interface, in any language. \`size\` is the font size, y the baseline. */
   words(text: string, x: number, y: number, size: number, colour: string, align?: "start" | "middle" | "end"): void;
+  /** How wide such words get. */
+  width(text: string, size: number): number;
 };
 export type Page = { readonly width: number; readonly height: number; readonly paint: (painter: Painter) => void };
 
 export const paper = { a4: { width: 210, height: 297 }, letter: { width: 215.9, height: 279.4 } } as const;
 export type PaperSize = keyof typeof paper;
+
+/** The wanted font size, or less where the words would not fit into the room. */
+export const fitted = (painter: Painter, text: string, size: number, room: number): number => size * Math.min(1, room / Math.max(1e-6, painter.width(text, size)));
+
+/** Breaks text into lines that fit. A word that is too long on its own is broken where it has to be. */
+export function linesOf(text: string, fits: (line: string) => boolean): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(" ")) {
+      const longer = line ? `${line} ${word}` : word;
+      if (fits(longer)) {
+        line = longer;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = "";
+      for (const character of word) {
+        if (line && !fits(line + character)) {
+          lines.push(line);
+          line = "";
+        }
+        line += character;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -60,6 +91,10 @@ export function canvasPainter(context: Context, scale: number, font: string): Pa
       context.textBaseline = "alphabetic";
       context.fillStyle = colour;
       context.fillText(text, x * scale, y * scale);
+    },
+    width(text, size) {
+      context.font = `${size * scale}px ${font}`;
+      return context.measureText(text).width / scale;
     },
   };
 }

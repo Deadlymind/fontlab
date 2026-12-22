@@ -31,7 +31,7 @@ export function Line() {
   const { work, live, untouched, change, select, missing, tab, setTab, current, sides, moveSide } = useDesk();
   const [mode, setMode] = useState<"text" | "spacing">("text");
   const [chosen, setSize] = useState<number | null>(null);
-  const [pair, setPair] = useState<string | null>(null);
+  const [picked, setPair] = useState<string | null>(null);
   // A low window has room for one line. The sample text fits on it, until somebody picks another size.
   const low = useMedia("(min-width: 1000px) and (max-height: 800px)");
   const narrow = useMedia("(max-width: 1240px)");
@@ -44,6 +44,8 @@ export function Line() {
     if (tab === "spacing" || tab === "text") setTab(to);
   };
 
+  // Its letters may be gone by now, after Undo or in a new font.
+  const pair = picked && live && [...picked].every((character) => live.face.glyphs.has(character)) ? picked : null;
   const [first, second] = pair ? [...pair] : [];
   const kern = live && first && second ? (spacing.pairs[first + second] ?? kernBetween(live.face, first, second)) : 0;
 
@@ -134,9 +136,9 @@ export function Line() {
                   <p className="small">{kern ? t("Set automatically: {value}", { value: signed(kern) }) : t("The usual space fits this pair.")}</p>
                 )}
               </div>
-            ) : (
+            ) : drawnCount(work) ? (
               <p className="small">Drag the white between two letters to move them.</p>
-            )}
+            ) : null}
             {sides ? (
               <div className="line-set line-sides">
                 <Dial label={t("Left of {glyph}", { glyph: current })} value={Math.round(sides[0])} min={limits.side[0]} max={limits.side[1]} onChange={(value) => moveSide(0, value - sides[0])} />

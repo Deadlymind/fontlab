@@ -2,7 +2,7 @@ import { beforeAll, expect, it } from "vitest";
 import { characters } from "../characters";
 import { finish } from "../face";
 import { type Letter, outlineOf } from "../letter";
-import type { Page } from "../paint";
+import type { Page, Painter } from "../paint";
 import { starter } from "../starter";
 import { findSheet, lightOf } from "./find";
 import { cellsOf, decode, encode, frame, sheetPage, writeInto } from "./layout";
@@ -49,6 +49,23 @@ function readAll(light: ReturnType<typeof look>): Record<string, Letter | null> 
   if (!("plane" in sheet)) throw new Error(`only ${sheet.marks} marks`);
   return Object.fromEntries(finish(readCells(light, sheet)).map((cell) => [cell.character, letterIn(cell)]));
 }
+it("keeps the words beside the title apart from it, in every language", () => {
+  const how = ["Nimm einen dunklen Filzstift und schreibe so, dass alles auf der roten Linie steht.", "Fotografiere danach das ganze Blatt von oben."];
+  const said: { text: string; x: number; y: number; size: number; align?: string }[] = [];
+  const width = (text: string, size: number) => text.length * size * 0.55;
+  const painter: Painter = { rect() {}, line() {}, circle() {}, shape() {}, width, words: (text, x, y, size, _colour, align) => void said.push({ text, x, y, size, align }) };
+  sheetPage(new Set("a"), "a4", { title: "", how, foot: "" }, { width: 100, paint: () => undefined }).paint(painter);
+  const beside = said.filter(({ align }) => align === "end");
+  expect(beside.map(({ text }) => text).join(" ")).toBe(how.join(" "));
+  expect(beside.length).toBeLessThanOrEqual(3);
+  for (const { text, x, y, size } of beside) {
+    expect(x - width(text, size)).toBeGreaterThan((210 - frame.width) / 2 + 3 + 100 + 5);
+    // Between the black squares above and the boxes below.
+    expect(y - size - (297 - frame.height) / 2).toBeGreaterThan(9.5);
+    expect(y + size * 0.3 - (297 - frame.height) / 2).toBeLessThan(23.5);
+  }
+});
+
 /** The largest difference in size between what was written and what was read. */
 const worst = (read: Record<string, Letter | null>) =>
   Math.max(...Object.entries(read).map(([character, letter]) => {

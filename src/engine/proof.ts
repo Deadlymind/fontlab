@@ -2,7 +2,7 @@
 // table with every glyph and the corrections between pairs.
 import { type Face, kernBetween, setLine } from "./face";
 import { guides } from "./letter";
-import { type Page, type Painter, paper, type PaperSize } from "./paint";
+import { fitted, linesOf, type Page, type Painter, paper, type PaperSize } from "./paint";
 
 const ink = "#15172B";
 const blue = "#1F2BD1";
@@ -18,32 +18,8 @@ export function paintLine(painter: Painter, face: Face, text: string, x: number,
   return width * scale;
 }
 
-/** Breaks text into lines that fit. A word that is too long on its own is broken where it has to be. */
-export function wrapped(face: Face, text: string, size: number, room: number, turns = false): string[] {
-  const lines: string[] = [];
-  const fits = (line: string) => (setLine(face, line, turns).width * size) / 1000 <= room;
-  for (const paragraph of text.split("\n")) {
-    let line = "";
-    for (const word of paragraph.split(" ")) {
-      const longer = line ? `${line} ${word}` : word;
-      if (fits(longer)) {
-        line = longer;
-        continue;
-      }
-      if (line) lines.push(line);
-      line = "";
-      for (const character of word) {
-        if (line && !fits(line + character)) {
-          lines.push(line);
-          line = "";
-        }
-        line += character;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
+/** Breaks text into lines that fit, set in the font. */
+export const wrapped = (face: Face, text: string, size: number, room: number, turns = false): string[] => linesOf(text, (line) => (setLine(face, line, turns).width * size) / 1000 <= room);
 
 export type ProofWords = { readonly facts: string; readonly sizes: string; readonly glyphs: string; readonly pairs: string; readonly date: string };
 export type ProofInput = { readonly face: Face; readonly name: string; readonly text: string; readonly groups: readonly string[]; readonly size: PaperSize; readonly words: ProofWords };
@@ -87,8 +63,9 @@ export function proofPages({ face, name, text, groups, size, words }: ProofInput
       painter.line(0, base, width, base, 0.25, red);
       painter.line(0, base - (guides.small / 1000) * big, width, base - (guides.small / 1000) * big, 0.15, "#F3AFB3");
       if (title) paintLine(painter, face, title, edge, base, big, blue, true);
-      else painter.words(name, edge, base, 10, blue);
-      painter.words(words.facts, edge, base + 13, 3.6, ink);
+      else painter.words(name, edge, base, fitted(painter, name, 10, room), blue);
+      const date = painter.width(words.date, 3.6);
+      painter.words(words.facts, edge, base + 13, fitted(painter, words.facts, 3.6, room - date - 6), ink);
       painter.words(words.date, width - edge, base + 13, 3.6, ink, "end");
       let y = base + 42;
       // As large as fits between the title and the foot.
@@ -139,7 +116,7 @@ export function proofPages({ face, name, text, groups, size, words }: ProofInput
       width,
       height,
       paint(painter) {
-        painter.words(words.glyphs, edge, 20, 3.6, ink);
+        painter.words(words.glyphs, edge, 20, fitted(painter, words.glyphs, 3.6, room), ink);
         all.slice(from, from + perPage).forEach((glyph, at) => {
           const x = edge + (at % columns) * cell;
           const y = 26 + Math.floor(at / columns) * tall;
@@ -155,7 +132,7 @@ export function proofPages({ face, name, text, groups, size, words }: ProofInput
     width,
     height,
     paint(painter) {
-      painter.words(words.pairs, edge, 20, 3.6, ink);
+      painter.words(words.pairs, edge, 20, fitted(painter, words.pairs, 3.6, room), ink);
       const wide = room / 6;
       pairs.forEach(({ pair, value }, at) => {
         const x = edge + (at % 6) * wide;

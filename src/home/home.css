@@ -212,10 +212,15 @@
   /* As if the word had been brought up to the eyes: the gap in the middle, its neighbours cut off. */
   .word {
     /* As large as the button that goes on leaves room for. */
-    --em: max(min(118vw, 74svh, calc((100svh - 458px) / 0.79)), 300px);
+    --rest: 458px;
+    --em: max(min(118vw, 74svh, calc((100svh - var(--rest)) / 0.79)), 300px);
     --up: 0.66em;
     --down: 0.13em;
     overflow: clip;
+  }
+  /* The same sentences take a line or two more in other languages. */
+  .word:not(:lang(en)) {
+    --rest: 512px;
   }
   .word-run,
   [dir="rtl"] .word-run {

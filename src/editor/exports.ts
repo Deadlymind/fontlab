@@ -7,7 +7,7 @@ import { zipped } from "@/engine/pack";
 import { canvasPainter, type Page, type PaperSize } from "@/engine/paint";
 import { pdfFile } from "@/engine/pdf";
 import { paintLine, proofPages } from "@/engine/proof";
-import { sheetPage } from "@/engine/sheet/layout";
+import { longestTitle, sheetPage } from "@/engine/sheet/layout";
 import { inSlices } from "@/engine/slices";
 import { starter } from "@/engine/starter";
 import { drawWords, pageFont } from "@/hand/words";
@@ -94,12 +94,13 @@ export function emptySheet(chosen: ReadonlySet<string>, size: PaperSize): Page {
   const title = t("Write one character in each box");
   const face = castFor(title, starter());
   const can = [...title].every((character) => face.glyphs.has(character));
-  const em = Math.min(8, (100 / Math.max(1, setLine(face, title).width)) * 1000);
+  const { width } = setLine(face, title);
+  const em = Math.min(8, (longestTitle / Math.max(1, width)) * 1000);
   return sheetPage(
     chosen,
     size,
     { title, how: [t("Use a dark felt pen and stand on the red line."), t("Then photograph the whole sheet from above.")], foot: "fontlab.deadlymind.com" },
-    can ? (painter, x, y) => void paintLine(painter, face, title, x, y, em, "#1F2BD1") : undefined,
+    can ? { width: (width * em) / 1000, paint: (painter, x, y) => void paintLine(painter, face, title, x, y, em, "#1F2BD1") } : undefined,
   );
 }
 

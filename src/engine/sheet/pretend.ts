@@ -73,6 +73,7 @@ export function rasterised(page: Page, scale: number, words?: (text: string, siz
       const from = x - (align === "end" ? set.width : align === "middle" ? set.width / 2 : 0);
       fill(set.loops.map((loop) => loop.map((value, at) => (at % 2 ? y - value : from + value) * scale)), colour);
     },
+    width: (text, size) => words?.(text, size)?.width ?? 0,
   };
   page.paint(painter);
   return { width, height, data };

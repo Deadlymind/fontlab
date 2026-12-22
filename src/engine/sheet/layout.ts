@@ -2,7 +2,7 @@
 // corner of a frame that fits on A4 and on Letter paper alike.
 import { characters } from "../characters";
 import { board, guides, type Outline } from "../letter";
-import { type Page, type Painter, paper, type PaperSize } from "../paint";
+import { fitted, linesOf, type Page, type Painter, paper, type PaperSize } from "../paint";
 
 export const frame = { width: 186, height: 255 } as const;
 /** Centres of the four corner marks, clockwise from the top left: a ring with a dot. */
@@ -57,11 +57,25 @@ export function decode(squares: readonly number[]): Set<string> | null {
 }
 
 export type SheetWords = { title: string; how: readonly string[]; foot: string };
+/** A title that is drawn, not written. */
+export type SheetTitle = { readonly width: number; readonly paint: (painter: Painter, x: number, y: number) => void };
+
+/** What a title may take of the line, and what has to stay free beside it. */
+export const longestTitle = 100;
+const between = 8;
+
+/** The words beside the title, in three lines at most: smaller where a language needs more room. */
+function beside(painter: Painter, words: readonly string[], room: number): { size: number; lines: string[] } {
+  for (let size = 3.1; ; size -= 0.1) {
+    const lines = words.flatMap((text) => linesOf(text, (line) => painter.width(line, size) <= room));
+    if (lines.length <= 3 || size < 2) return { size, lines };
+  }
+}
 
 const colours = { ink: "#15172B", label: "#1F2BD1", box: "#C3CDF5", guide: "#CBD4F7", base: "#F3AFB3" } as const;
 
-/** The empty sheet, ready to print. `title` can draw the title in a hand of its own. */
-export function sheetPage(chosen: ReadonlySet<string>, size: PaperSize, words: SheetWords, title?: (painter: Painter, x: number, y: number) => void): Page {
+/** The empty sheet, ready to print. `title` draws the title in a hand of its own. */
+export function sheetPage(chosen: ReadonlySet<string>, size: PaperSize, words: SheetWords, title?: SheetTitle): Page {
   const { width, height } = paper[size];
   const dx = (width - frame.width) / 2;
   const dy = (height - frame.height) / 2;
@@ -77,10 +91,12 @@ export function sheetPage(chosen: ReadonlySet<string>, size: PaperSize, words: S
       encode(chosen).forEach((bit, at) => {
         if (bit) painter.rect(dx + strip.left + (at % strip.columns) * strip.square, dy + strip.top + Math.floor(at / strip.columns) * strip.square, strip.square, strip.square, colours.ink);
       });
-      if (title) title(painter, dx + 3, dy + 16.2);
-      else painter.words(words.title, dx + 3, dy + 15.4, 5, colours.ink);
-      words.how.forEach((line, at) => {
-        painter.words(line, dx + frame.width - 3, dy + 15 + at * 4.1, 3.1, colours.ink, "end");
+      const large = fitted(painter, words.title, 5, longestTitle);
+      if (title) title.paint(painter, dx + 3, dy + 17.4);
+      else painter.words(words.title, dx + 3, dy + 17.4, large, colours.ink);
+      const { size: small, lines } = beside(painter, words.how, frame.width - 6 - between - (title?.width ?? painter.width(words.title, large)));
+      lines.forEach((line, at) => {
+        painter.words(line, dx + frame.width - 3, dy + 17.6 + (at - (lines.length - 1) / 2) * small * 1.3, small, colours.ink, "end");
       });
       painter.words(words.foot, dx + frame.width / 2, dy + 251, 3, colours.ink, "middle");
       for (const { character, left, top } of cellsOf(chosen)) {
