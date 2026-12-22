@@ -1,0 +1,59 @@
+.board {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+.board[data-tool="move"] {
+  cursor: grab;
+}
+.board > svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.board-ink {
+  fill: var(--pen);
+  fill-rule: nonzero;
+}
+.board-tip {
+  visibility: hidden;
+  fill: color-mix(in srgb, var(--pen) 26%, transparent);
+  stroke: var(--pen);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.board[data-tool="erase"] .board-tip {
+  fill: color-mix(in srgb, var(--sheet) 70%, transparent);
+  stroke: var(--guide);
+}
+.board-cross {
+  fill: none;
+  stroke: var(--guide);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.board-cross[data-down="true"] {
+  stroke-width: 5px;
+}
+/* Only for people who came here with the keyboard. */
+.board-help {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 8px);
+  width: max-content;
+  max-width: min(100%, 24rem);
+  padding: 8px 12px;
+  background: var(--ink);
+  color: var(--sheet);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  visibility: hidden;
+}
+.board:focus-visible .board-help {
+  visibility: visible;
+}

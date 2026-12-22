@@ -1,0 +1,53 @@
+"use client";
+// The font that follows the hand: cast again after every change, in slices.
+import { useEffect, useRef, useState } from "react";
+import { casting, type Face } from "@/engine/face";
+import { openType } from "@/engine/fontfile";
+import { inSlices, unlessStopped } from "@/engine/slices";
+import { families, install, uninstall } from "@/hand/install";
+import { drawnCount, type Work } from "./work";
+
+export type Live = { readonly work: Work; readonly face: Face };
+
+/** The newest finished font. While a dial is being dragged it follows as fast as this device can. */
+export function useLive(work: Work): Live | null {
+  const [live, setLive] = useState<Live | null>(null);
+  const wanted = useRef(work);
+  const latest = useRef<Face>(undefined);
+  const busy = useRef(false);
+  const stop = useRef<AbortController>(undefined);
+
+  useEffect(() => {
+    const gone = new AbortController();
+    stop.current = gone;
+    return () => {
+      gone.abort();
+      busy.current = false;
+      uninstall(families.working);
+    };
+  }, []);
+
+  useEffect(() => {
+    wanted.current = work;
+    if (busy.current) return;
+    busy.current = true;
+    const signal = stop.current?.signal;
+    const follow = async () => {
+      let before: Live | null = null;
+      while (before?.work !== wanted.current) {
+        const now = wanted.current;
+        const face = await inSlices(casting(now.letters, now.spacing, 1, before?.face ?? latest.current), { signal, budget: 9 });
+        latest.current = face;
+        if (drawnCount(now)) await install(families.working, openType(face, families.working), signal);
+        else uninstall(families.working);
+        signal?.throwIfAborted();
+        before = { work: now, face };
+        setLive(before);
+      }
+      busy.current = false;
+    };
+    follow().catch(unlessStopped);
+  }, [work]);
+
+  return live;
+}

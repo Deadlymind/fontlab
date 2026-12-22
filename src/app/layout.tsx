@@ -1,27 +1,38 @@
-import { LanguageRuntime } from "./language";
-import type { Metadata } from "next";
-import "@fontsource-variable/dm-sans/index.css";
-import "@fontsource-variable/space-grotesk/index.css";
+import type { Metadata, Viewport } from "next";
+import { Work_Sans } from "next/font/google";
+import type { ReactNode } from "react";
+import { preload } from "react-dom";
+import { Arrive } from "@/kit/Arrive";
+import { openGraph, product, twitter } from "@/site/product";
+import { Shell } from "@/site/Shell";
 import "./globals.css";
-import { product as p } from "./product";
-import { Shell } from "./chrome";
+import { LanguageRuntime } from "./language";
+
+const work = Work_Sans({ subsets: ["latin"], variable: "--work", display: "swap" });
+
 export const metadata: Metadata = {
-  metadataBase: new URL(p.url),
-  title: p.name + " — " + p.headline.replace(/\.$/, ""),
-  description: p.guide,
+  metadataBase: new URL(product.url),
+  title: `${product.name} — ${product.headline.replace(/\.$/, "")}`,
+  description: product.about,
   alternates: { canonical: "/" },
-  openGraph: {
-    title: p.name,
-    description: p.headline,
-    url: p.url,
-    type: "website",
-  },
-  twitter: { card: "summary_large_image" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
+  openGraph,
+  twitter,
 };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1e3d" },
+  ],
+};
+
+export default function Layout({ children }: { children: ReactNode }) {
+  // The headlines are set in the font that the app itself makes. See src/app/fonts.
+  preload("/fonts/house.woff", { as: "font", type: "font/woff", crossOrigin: "anonymous" });
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={work.variable} suppressHydrationWarning>
       <body>
+        <Arrive />
         <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>

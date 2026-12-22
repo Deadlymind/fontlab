@@ -1,0 +1,290 @@
+// The main journeys: draw a letter on the front page, work in the editor on a
+// computer and on a phone, read a photographed sheet, download files.
+import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
+import { overflow, settle, shoot, sizes, watch } from "./site";
+
+type Point = readonly [x: number, y: number];
+
+/** Draws with the mouse. Points are shares of the box, 0 to 1. */
+async function draw(page: Page, board: Locator, points: readonly Point[]): Promise<void> {
+  const box = await board.boundingBox();
+  if (!box) throw new Error("The board is not on screen.");
+  const at = ([x, y]: Point) => [box.x + x * box.width, box.y + y * box.height] as const;
+  await page.mouse.move(...at(points[0]));
+  await page.mouse.down();
+  for (const point of points.slice(1)) await page.mouse.move(...at(point), { steps: 6 });
+  await page.mouse.up();
+}
+const round: readonly Point[] = [[0.62, 0.42], [0.5, 0.36], [0.36, 0.46], [0.34, 0.62], [0.42, 0.74], [0.56, 0.72], [0.64, 0.58], [0.66, 0.4], [0.65, 0.6], [0.7, 0.75]];
+
+const editor = async (page: Page, path = "/editor/") => {
+  await page.goto(path);
+  await settle(page);
+  await expect(page.locator(".studio")).toHaveAttribute("aria-busy", "false");
+};
+const board = (page: Page) => page.getByRole("application", { name: /^Drawing board for/ });
+const bytes = async (download: Download) => readFileSync(await download.path());
+/** The characters of a font file, as the browser understands them. */
+const loads = (page: Page, file: Buffer) =>
+  page.evaluate(async (data) => {
+    const face = new FontFace("Downloaded", Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0)));
+    await face.load();
+    return face.status;
+  }, file.toString("base64"));
+const serious = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations.filter((found) => found.impact === "serious" || found.impact === "critical").map((found) => `${found.id}: ${found.nodes[0]?.target.join(" ")}`);
+};
+
+test("the front page is set in the letter that a visitor draws", async ({ page }) => {
+  const problems = watch(page);
+  await page.goto("/");
+  await settle(page, 1800);
+  await shoot(page, "home-missing");
+  await draw(page, board(page), round);
+  await expect(page.locator(".missing-tools [role=status]")).toHaveText(/^\d+ letters on this page are now yours\.$/);
+  await page.waitForTimeout(900);
+  await shoot(page, "home-drawn");
+  // The headline further down really uses the font that was just made.
+  expect(await page.locator(".falls h2").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Own Hand");
+  expect(await page.evaluate(() => document.fonts.check("40px 'Own Hand'", "a"))).toBe(true);
+  await page.locator(".falls").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shoot(page, "home-specimen");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("[data-own]")).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test("the letter goes along to the editor", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  await draw(page, board(page), round);
+  await page.getByRole("link", { name: "Draw the whole alphabet" }).first().click();
+  await page.waitForURL("**/editor/**");
+  await expect(page.locator(".letters-count")).toHaveText("1 of 87");
+  await expect(board(page)).toHaveAccessibleName("Drawing board for b");
+  await settle(page, 600);
+  await shoot(page, "editor-from-home");
+});
+
+test("the missing letter can be drawn with the keyboard", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  await board(page).focus();
+  await page.keyboard.press("Space");
+  for (const key of ["ArrowLeft", "ArrowLeft", "ArrowDown", "ArrowDown", "ArrowRight", "ArrowRight", "ArrowUp"]) await page.keyboard.press(`Shift+${key}`);
+  await shoot(page, "home-keyboard");
+  await page.keyboard.press("Space");
+  await expect(page.locator(".missing-tools [role=status]")).toHaveText(/letters on this page are now yours/);
+});
+
+test("draws, undoes, redoes and downloads a font", async ({ page }) => {
+  const problems = watch(page);
+  await editor(page);
+  await settle(page, 900);
+  await shoot(page, "editor-sample");
+  await expect(page.locator(".letters-count")).toHaveText("87 of 87");
+  await page.getByRole("button", { name: "Start your own" }).click();
+  await expect(page.locator(".letters-count")).toHaveText("0 of 87");
+  await settle(page, 500);
+  await shoot(page, "editor-empty");
+  await draw(page, board(page), round);
+  await expect(page.locator(".letters-count")).toHaveText("1 of 87");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".letters-count")).toHaveText("0 of 87");
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect(page.locator(".letters-count")).toHaveText("1 of 87");
+  await page.getByRole("button", { name: "Next: b" }).click();
+  await draw(page, board(page), [[0.4, 0.14], [0.4, 0.74], [0.5, 0.45], [0.62, 0.55], [0.55, 0.74], [0.42, 0.7]]);
+  await page.getByRole("textbox", { name: "Preview text" }).fill("abba bab");
+  await page.getByRole("textbox", { name: "Font family" }).fill("Zoë’s Hand");
+  await settle(page, 700);
+  await shoot(page, "editor-two-letters");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download font" }).first().click()]);
+  expect(download.suggestedFilename()).toBe("Zoë’s Hand.otf");
+  const file = await bytes(download);
+  expect(file.subarray(0, 4).toString("latin1")).toBe("OTTO");
+  expect(file.includes(Buffer.from("ZoesHand-Regular", "latin1"))).toBe(true);
+  expect(await loads(page, file)).toBe("loaded");
+  expect(problems).toEqual([]);
+});
+
+test("finds the draft again after a reload", async ({ page }) => {
+  await editor(page, "/editor/#own");
+  await draw(page, board(page), round);
+  await page.getByRole("textbox", { name: "Font family" }).fill("Kitchen Notes");
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await page.waitForTimeout(900);
+  await editor(page);
+  await expect(page.getByRole("textbox", { name: "Font family" })).toHaveValue("Kitchen Notes");
+  await expect(page.locator(".letters-count")).toHaveText("1 of 87");
+  await page.goto("/privacy/");
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.getByText("Nothing is saved in this browser at the moment.")).toBeVisible();
+  await editor(page);
+  await expect(page.locator(".letters-count")).toHaveText("87 of 87");
+});
+
+test("offers every format, and each file is what it says", async ({ page }) => {
+  await editor(page);
+  await settle(page, 1200);
+  const more = page.getByRole("button", { name: "Other formats" });
+  await more.click();
+  await settle(page, 200);
+  await shoot(page, "editor-export-menu");
+  const start: Record<string, string> = { "TrueType font (.ttf)": "\u0000\u0001\u0000\u0000", "Web font (.woff)": "wOFF", "Light, regular and bold (.zip)": "PK\u0003\u0004", "Proof sheet (.pdf)": "%PDF" };
+  for (const [name, magic] of Object.entries(start)) {
+    if (!(await page.getByRole("button", { name }).isVisible())) await more.click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name }).click()]);
+    const file = await bytes(download);
+    expect(file.subarray(0, 4).toString("latin1"), name).toBe(magic);
+    if (/ttf|woff/.test(name)) expect(await loads(page, file), name).toBe("loaded");
+    if (name.includes("zip")) for (const style of ["Light", "Regular", "Bold"]) expect(file.includes(Buffer.from(`Shopping List ${style}.otf`)), style).toBe(true);
+  }
+});
+
+test("reads our sample sheet and takes its letters", async ({ page }) => {
+  const problems = watch(page);
+  await editor(page, "/editor/#paper");
+  const dialog = page.getByRole("dialog", { name: "Paper sheet" });
+  await expect(dialog).toBeVisible();
+  await settle(page, 700);
+  await shoot(page, "paper-start");
+  expect(await serious(page)).toEqual([]);
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Download PDF" }).click()]);
+  expect((await bytes(download)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  await dialog.getByRole("button", { name: "Try it with our sample" }).click();
+  await expect(dialog.getByText("87 letters were found.", { exact: false })).toBeVisible({ timeout: 40_000 });
+  await settle(page, 300);
+  await shoot(page, "paper-review");
+  await dialog.getByRole("button", { name: "Keep a", exact: true }).click();
+  await dialog.getByRole("button", { name: "Use 86 letters" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".letters-count")).toHaveText("86 of 87");
+  await settle(page, 1200);
+  await shoot(page, "editor-from-paper");
+  expect(problems).toEqual([]);
+});
+
+test("says what is wrong with a photo without marks", async ({ page }) => {
+  await editor(page, "/editor/#paper");
+  const dialog = page.getByRole("dialog", { name: "Paper sheet" });
+  const picture = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 500;
+    const context = canvas.getContext("2d");
+    if (!context) return "";
+    context.fillStyle = "#e8e6df";
+    context.fillRect(0, 0, 400, 500);
+    context.lineWidth = 46;
+    context.beginPath();
+    context.arc(200, 250, 120, 0, 7);
+    context.stroke();
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await dialog.locator("input[type=file]").setInputFiles({ name: "ring.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
+  await expect(dialog.getByText("of the 4 corner marks", { exact: false })).toBeVisible({ timeout: 20_000 });
+  await shoot(page, "paper-error");
+  await dialog.getByRole("button", { name: "Trace it as one letter instead" }).click();
+  const trace = page.getByRole("dialog", { name: "Trace letter from image" });
+  await expect(trace.locator(".trace-letter .sheet-ink")).toBeVisible();
+  await trace.getByRole("textbox", { name: "Character" }).fill("o");
+  await settle(page, 300);
+  await shoot(page, "trace");
+  expect(await serious(page)).toEqual([]);
+  await trace.getByRole("button", { name: "Use glyph" }).click();
+  await expect(board(page)).toHaveAccessibleName("Drawing board for o");
+});
+
+test("sets the space between two letters by hand", async ({ page }) => {
+  await editor(page);
+  await page.getByRole("button", { name: "Spacing" }).first().click();
+  await page.waitForSelector(".pairs-hold");
+  const hold = page.getByRole("slider", { name: "Space between j and u" }).first();
+  const before = Number(await hold.getAttribute("aria-valuenow"));
+  const box = await hold.boundingBox();
+  if (!box) throw new Error("no pair");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await hold.getAttribute("aria-valuenow"))).toBeGreaterThan(before + 100);
+  await settle(page, 300);
+  await shoot(page, "editor-spacing");
+  await hold.focus();
+  await page.keyboard.press("Delete");
+  await expect.poll(async () => Number(await hold.getAttribute("aria-valuenow"))).toBe(before);
+});
+
+test("picks up a stroke, moves it and changes its pen", async ({ page }) => {
+  await editor(page);
+  await page.keyboard.press("t");
+  await expect(board(page)).toHaveAccessibleName("Drawing board for t");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(page.locator(".field-held")).toHaveCount(2);
+  await settle(page, 200);
+  await shoot(page, "editor-selection");
+  const before = await page.locator(".field .board-ink").first().getAttribute("d");
+  await board(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".field .board-ink").first()).not.toHaveAttribute("d", before ?? "");
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".letters-count")).toHaveText("86 of 87");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".letters-count")).toHaveText("87 of 87");
+});
+
+test("works on a phone", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: sizes.phone, hasTouch: true, isMobile: true, locale: "en-US", serviceWorkers: "block", acceptDownloads: true });
+  const page = await context.newPage();
+  const problems = watch(page);
+  await editor(page, "/editor/#own");
+  await settle(page, 600);
+  await shoot(page, "phone-draw");
+  await draw(page, board(page), round);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Redo" }).click();
+  await page.getByRole("button", { name: "Characters", exact: true }).click();
+  await expect(page.locator(".letters-count")).toHaveText("1 of 87");
+  await settle(page, 400);
+  await shoot(page, "phone-letters");
+  await page.getByRole("button", { name: "Text", exact: true }).click();
+  await settle(page, 300);
+  await shoot(page, "phone-text");
+  await page.getByRole("button", { name: "Spacing", exact: true }).click();
+  await settle(page, 300);
+  await shoot(page, "phone-spacing");
+  expect(await overflow(page)).toEqual([]);
+  await page.getByRole("button", { name: "Download font" }).click();
+  await settle(page, 200);
+  await shoot(page, "phone-export");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "OpenType font (.otf)" }).click()]);
+  expect(download.suggestedFilename()).toBe("My Hand.otf");
+  await editor(page);
+  await page.getByRole("button", { name: "Characters", exact: true }).click();
+  await expect(page.locator(".letters-count")).toHaveText("1 of 87");
+  expect(problems).toEqual([]);
+  await context.close();
+});
+
+test("opens a saved project and refuses other files", async ({ page }) => {
+  await editor(page);
+  await page.keyboard.press("k");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("ControlOrMeta+s")]);
+  expect(download.suggestedFilename()).toBe("Shopping List.fontlab.json");
+  const project = JSON.parse((await bytes(download)).toString("utf8"));
+  expect(project).toMatchObject({ app: "fontlab", version: 2, current: "k" });
+  expect(Object.keys(project.letters)).toHaveLength(87);
+  const field = page.locator("input[type=file][accept*='.json']");
+  await field.setInputFiles({ name: "mine.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...project, name: "Second Hand", current: "z" })) });
+  await expect(page.getByRole("textbox", { name: "Font family" })).toHaveValue("Second Hand");
+  await expect(board(page)).toHaveAccessibleName("Drawing board for z");
+  await field.setInputFiles({ name: "other.json", mimeType: "application/json", buffer: Buffer.from('{"hello":"world"}') });
+  await expect(page.getByText("This is not a FontLab project.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Font family" })).toHaveValue("Second Hand");
+});

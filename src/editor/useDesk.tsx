@@ -1,0 +1,337 @@
+"use client";
+// Everything the editor knows and can do. The parts on screen read it with useDesk().
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { Tool } from "@/board/Board";
+import { drawingOrder } from "@/engine/characters";
+import { flipLetter, isStroke, type Letter, moveLetter, outlineOf, reink, type Stroke } from "@/engine/letter";
+import type { Pen } from "@/engine/marks";
+import { ProjectError, readProject, writeProject } from "@/engine/project";
+import { housePen } from "@/engine/starter";
+import { sample } from "@/hand/covers";
+import { t } from "@/i18n";
+import { fileName, type History, readKey, removeKey, save, toast, useDraft, useHistory, writeKey } from "@/kit";
+import { before as shelf, draft, type FromHome, fromHome } from "@/site/handover";
+import { useLocale } from "@/use-locale";
+import { type Live, useLive } from "./live";
+import { allCharacters, changedLetter, drawnCount, isDrawn, ownWork, sampleWork, type Work, withLetter, withLetters, withPen } from "./work";
+
+export type View = { readonly guides: boolean; readonly model: boolean; readonly neighbours: boolean };
+export type Tab = "draw" | "letters" | "text" | "spacing";
+type Kept = { readonly work: Work; readonly current: string; readonly pen: Pen; readonly view: View };
+
+const none: Letter = [];
+const nothing: ReadonlySet<number> = new Set();
+/** Shown first: a letter with all heights, in the middle of a word of the sample text. */
+const first = "g";
+const pangram = "My quaint jukebox chops vexing waltzes for dogs.";
+const newSample = () => sampleWork(t("Shopping List"), sample(pangram));
+const mostBytes = 40_000_000;
+
+export type Desk = {
+  readonly work: Work;
+  readonly live: Live | null;
+  /** True until the draft of the last visit has been looked for. */
+  readonly opening: boolean;
+  /** True while this is the sample alphabet, unchanged. */
+  readonly untouched: boolean;
+  readonly change: History<Work>["set"];
+  readonly history: Pick<History<Work>, "canUndo" | "canRedo">;
+  readonly undo: () => void;
+  readonly redo: () => void;
+
+  readonly current: string;
+  readonly letter: Letter;
+  readonly select: (character: string) => void;
+  /** Steps through the character sheet. */
+  readonly step: (by: 1 | -1) => void;
+  /** The next character that nobody has drawn, in the order in which they are quickest to draw. */
+  readonly next: string | null;
+
+  readonly tool: Tool;
+  readonly setTool: (tool: Tool) => void;
+  readonly pen: Pen;
+  readonly setPen: (pen: Partial<Pen>) => void;
+  readonly inkAll: () => void;
+  readonly inkLetter: () => void;
+  readonly view: View;
+  readonly setView: (view: Partial<View>) => void;
+  readonly tab: Tab;
+  readonly setTab: (tab: Tab) => void;
+
+  readonly setLetter: (letter: Letter, label?: string) => void;
+  readonly add: (stroke: Stroke) => void;
+  /** Strokes that are picked up. None means the whole letter. */
+  readonly picked: ReadonlySet<number>;
+  readonly pick: (part: number, more: boolean) => void;
+  readonly pickAll: () => void;
+  readonly drop: () => void;
+  readonly nudge: (dx: number, dy: number, byKey?: boolean) => void;
+  readonly remove: () => void;
+  readonly copyLetter: () => void;
+  readonly pasteLetter: () => void;
+  readonly canPaste: boolean;
+  readonly flip: (axis: "x" | "y") => void;
+
+  readonly startBlank: () => void;
+  readonly loadSample: () => void;
+  readonly openProject: (file: File) => Promise<void>;
+  readonly saveProject: () => void;
+  /** The font that was open before this one, if it is still on this device. */
+  readonly before: string | null;
+  readonly goBack: () => void;
+  readonly takeLetters: (letters: Readonly<Record<string, Letter>>, name?: string) => void;
+  readonly savedAt: number | null;
+  readonly refused: boolean;
+
+  readonly paper: boolean;
+  readonly setPaper: (open: boolean) => void;
+};
+
+const Context = createContext<Desk | null>(null);
+export function useDesk(): Desk {
+  const desk = useContext(Context);
+  if (!desk) throw new Error("useDesk needs <DeskProvider>");
+  return desk;
+}
+
+export function DeskProvider({ children }: { children: ReactNode }) {
+  const desk = useMakeDesk();
+  return <Context value={desk}>{children}</Context>;
+}
+
+function useMakeDesk(): Desk {
+  const lang = useLocale();
+  const [pristine, setPristine] = useState(newSample);
+  const { value: work, set: change, undo: back, redo: forward, canUndo, canRedo, reset } = useHistory<Work>(pristine);
+  const [current, setCurrent] = useState(first);
+  const [tool, setTool] = useState<Tool>("draw");
+  const [pen, setWholePen] = useState<Pen>(housePen);
+  const [view, setWholeView] = useState<View>({ guides: true, model: true, neighbours: true });
+  const [tab, setTab] = useState<Tab>("draw");
+  const [picks, setPicks] = useState<{ of: string; parts: ReadonlySet<number> }>({ of: "", parts: nothing });
+  const [clip, setClip] = useState<{ from: string; letter: Letter } | null>(null);
+  const [kept, setKept] = useState<Kept | null>(null);
+  const [opening, setOpening] = useState(true);
+  const [paper, setPaper] = useState(false);
+  const live = useLive(work);
+  const untouched = work === pristine;
+  const letter = work.letters[current] ?? none;
+
+  // The sample speaks the language of the page, as long as nobody has changed it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only another language makes another sample
+  useEffect(() => {
+    if (!untouched) return;
+    const next = newSample();
+    if (next.name === pristine.name && next.text === pristine.text) return;
+    setPristine(next);
+    reset(next);
+  }, [lang]);
+
+  // Undo can change a letter that is not on the board. Then that letter comes to the board.
+  const shown = useRef(work);
+  const stepping = useRef(false);
+  useEffect(() => {
+    const earlier = shown.current;
+    shown.current = work;
+    if (!stepping.current) return;
+    stepping.current = false;
+    const changed = changedLetter(earlier, work);
+    if (changed) setCurrent(changed);
+  }, [work]);
+
+  // Draft
+  const keep = useMemo<Kept | null>(() => (untouched ? null : { work, current, pen, view }), [untouched, work, current, pen, view]);
+  const unpack = useCallback(
+    (stored: Kept) => {
+      reset(stored.work);
+      setCurrent(stored.current);
+      setWholePen(stored.pen);
+      setWholeView(stored.view);
+    },
+    [reset],
+  );
+  const { ready, savedAt, refused } = useDraft<Kept>(draft.name, keep, unpack, draft.version);
+
+  /** Puts another font on the desk. The one before stays within reach. */
+  const replace = useCallback(
+    (next: Work, on: string, message?: string) => {
+      const own = work !== pristine && drawnCount(work) > 0;
+      if (own) {
+        const old: Kept = { work, current, pen, view };
+        setKept(old);
+        writeKey(shelf, old).catch(() => undefined);
+      }
+      stepping.current = false;
+      change(next);
+      setCurrent(on);
+      if (message) toast.success(message, own ? { action: { label: t("Undo"), onClick: () => back() } } : undefined);
+    },
+    [work, pristine, current, pen, view, change, back],
+  );
+
+  const takeLetters = useCallback<Desk["takeLetters"]>(
+    (letters, name) => {
+      const names = Object.keys(letters);
+      if (!names.length) return;
+      const rest = (all: Readonly<Record<string, Letter>>) => drawingOrder.find((character) => !isDrawn(all[character])) ?? names[0];
+      if (untouched || (!drawnCount(work) && !name)) {
+        const fresh = ownWork(name ?? (untouched ? t("My Hand") : work.name), work.text, letters);
+        replace(fresh, name ? names[0] : rest(fresh.letters));
+      } else if (name) replace(ownWork(name, work.text, letters), names[0], t("Opened “{name}”", { name }));
+      else {
+        change(withLetters(work, letters));
+        setCurrent(names.length === 1 ? names[0] : rest({ ...work.letters, ...letters }));
+        toast.success(t("Added to “{name}”", { name: work.name }), { action: { label: t("Undo"), onClick: () => back() } });
+      }
+    },
+    [untouched, work, change, back, replace],
+  );
+
+  // What the front page sent along. Once, after the draft of the last visit is back.
+  const arrive = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    arrive.current = async () => {
+      const wish = window.location.hash;
+      if (wish) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      const [brought, old] = await Promise.all([readKey<FromHome>(fromHome), readKey<Kept>(shelf)]).catch(() => [undefined, undefined] as const);
+      if (old) setKept(old);
+      if (brought) {
+        await removeKey(fromHome);
+        takeLetters(brought.letters, brought.name);
+      } else if (wish === "#own" && untouched) replace(ownWork(t("My Hand"), work.text), drawingOrder[0]);
+      if (wish === "#paper") setPaper(true);
+      setOpening(false);
+    };
+  });
+  useEffect(() => {
+    if (ready) void arrive.current();
+  }, [ready]);
+
+  const select = useCallback((character: string) => {
+    setCurrent(character);
+    setTab("draw");
+  }, []);
+  const all = allCharacters(work);
+  const next = useMemo(() => {
+    const from = drawingOrder.indexOf(current);
+    return [...drawingOrder.slice(from + 1), ...drawingOrder.slice(0, from + 1)].find((character) => character !== current && !isDrawn(work.letters[character])) ?? null;
+  }, [work.letters, current]);
+
+  const setLetter = useCallback((to: Letter, label?: string) => change((now) => withLetter(now, current, to), label && `${label} ${current}`), [change, current]);
+  const picked = useMemo(() => (picks.of === current && picks.parts.size ? new Set([...picks.parts].filter((part) => part < letter.length)) : nothing), [picks, current, letter.length]);
+  const drop = useCallback(() => setPicks({ of: "", parts: nothing }), []);
+
+  return {
+    work,
+    live,
+    opening,
+    untouched,
+    change,
+    history: { canUndo, canRedo },
+    undo: () => {
+      stepping.current = true;
+      back();
+    },
+    redo: () => {
+      stepping.current = true;
+      forward();
+    },
+
+    current,
+    letter,
+    select,
+    step: (by) => setCurrent(all[(all.indexOf(current) + by + all.length) % all.length]),
+    next,
+
+    tool,
+    setTool: (to) => {
+      setTool(to);
+      if (to !== "move") drop();
+    },
+    pen,
+    setPen: (part) => {
+      setWholePen((now) => ({ ...now, ...part }));
+      // Strokes that are picked up change with the pen.
+      if (picked.size) change((now) => withLetter(now, current, letter.map((one, at) => (picked.has(at) ? reink([one], part)[0] : one))), `pen ${current}`);
+    },
+    inkAll: () => {
+      change((now) => withPen(now, pen));
+      toast.success(t("All letters are written with this pen now"), { action: { label: t("Undo"), onClick: () => back() } });
+    },
+    inkLetter: () => setLetter(reink(letter, pen)),
+    view,
+    setView: (part) => setWholeView((now) => ({ ...now, ...part })),
+    tab,
+    setTab,
+
+    setLetter,
+    add: (stroke) => {
+      // Before the last draft is back, a stroke would land in the wrong font.
+      if (!opening && (letter.length || !stroke.erase)) setLetter([...letter, stroke]);
+    },
+    picked,
+    pick: (part, more) => {
+      if (part < 0) return more ? undefined : drop();
+      const parts = new Set(more ? picked : picked.has(part) ? picked : nothing);
+      if (more && parts.has(part)) parts.delete(part);
+      else parts.add(part);
+      setPicks({ of: current, parts });
+    },
+    pickAll: () => {
+      setTool("move");
+      setPicks({ of: current, parts: new Set(letter.keys()) });
+    },
+    drop,
+    nudge: (dx, dy, byKey) => {
+      const moved = moveLetter(letter, dx, dy, picked.size ? picked : undefined);
+      if (moved !== letter) setLetter(moved, "move");
+      else if (byKey && letter.length) toast(t("Moving farther would cut off the glyph."), { id: "edge" });
+    },
+    remove: () => {
+      if (!letter.length) return;
+      setLetter(picked.size ? letter.filter((_, at) => !picked.has(at)) : none);
+      drop();
+    },
+    copyLetter: () => {
+      const taken = picked.size ? letter.filter((_, at) => picked.has(at)) : letter;
+      if (!isDrawn(taken)) return;
+      setClip({ from: current, letter: taken });
+      toast(t("Copied {glyph}", { glyph: current }), { id: "clip" });
+    },
+    pasteLetter: () => {
+      if (!clip) return;
+      if (!letter.length) return setLetter(clip.letter);
+      // An eraser stroke would also bite into what is already there, so then only the finished shape comes along.
+      const shape = clip.letter.some((part) => isStroke(part) && part.erase) ? outlineOf(clip.letter) : null;
+      const parts: Letter = shape ? [{ contours: shape.contours }] : clip.letter;
+      setLetter([...letter, ...(clip.from === current ? moveLetter(parts, 40, -40) : parts)]);
+      setTool("move");
+      setPicks({ of: current, parts: new Set(parts.map((_, at) => letter.length + at)) });
+    },
+    canPaste: clip !== null,
+    flip: (axis) => setLetter(flipLetter(letter, axis)),
+
+    startBlank: () => replace(ownWork(t("My Hand"), work.text), drawingOrder[0], untouched ? undefined : t("Started a blank font")),
+    loadSample: () => replace(pristine, first, t("Opened the sample alphabet")),
+    openProject: async (file) => {
+      try {
+        if (file.size > mostBytes) throw new ProjectError("This file is too large for a FontLab project.");
+        const { current: on, ...opened } = readProject(await file.text());
+        replace({ ...opened, text: opened.text || work.text }, on, t("Opened “{name}”", { name: opened.name }));
+      } catch (error) {
+        toast.error(t(error instanceof ProjectError ? error.message : "The file could not be read."), { description: t("Choose a FontLab project saved as JSON.") });
+      }
+    },
+    saveProject: () => save(new Blob([writeProject({ ...work, current })], { type: "application/json" }), fileName(`${work.name || t("My Hand")}.fontlab`, "json"), { next: [] }),
+    before: kept && kept.work !== work ? kept.work.name : null,
+    goBack: () => {
+      if (kept) replace(kept.work, kept.current, t("Opened “{name}”", { name: kept.work.name }));
+    },
+    takeLetters,
+    savedAt: untouched ? null : savedAt,
+    refused,
+
+    paper,
+    setPaper,
+  };
+}

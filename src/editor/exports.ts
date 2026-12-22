@@ -1,0 +1,113 @@
+// Files made from the font on the desk.
+import { characters, groups } from "@/engine/characters";
+import { cast, casting, type Face, setLine } from "@/engine/face";
+import { openType, trueType } from "@/engine/fontfile";
+import { plainName, styles, webFont } from "@/engine/otf/font";
+import { zipped } from "@/engine/pack";
+import { canvasPainter, type Page, type PaperSize } from "@/engine/paint";
+import { pdfFile } from "@/engine/pdf";
+import { paintLine, proofPages } from "@/engine/proof";
+import { sheetPage } from "@/engine/sheet/layout";
+import { inSlices } from "@/engine/slices";
+import { starter } from "@/engine/starter";
+import { drawWords, pageFont } from "@/hand/words";
+import { locale, plural, t } from "@/i18n";
+import { fileName } from "@/kit";
+import type { Work } from "./work";
+
+export type Made = { readonly blob: Blob; readonly name: string };
+export type Format = "otf" | "ttf" | "woff" | "family" | "proof";
+
+/** How much thinner and fatter the strokes of the other two weights are. */
+export const weights = { light: 0.62, regular: 1, bold: 1.5 } as const;
+
+/** What font menus will show. Old programs only take plain letters there. */
+export const menuName = (work: Work): string => plainName(work.name) || "My Hand";
+
+/** Every browser refuses a broken font, so no broken font leaves this page. */
+async function checked(file: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  await new FontFace("Check", file.buffer).load();
+  return file;
+}
+
+const faceOf = (work: Work, weight = 1, onStep?: () => void): Promise<Face> => inSlices(casting(work.letters, work.spacing, weight), { onStep });
+
+/** The paper of the country: Letter in North America and a few places nearby, A4 elsewhere. */
+export function usualPaper(): PaperSize {
+  const region = new Intl.Locale(navigator.language).maximize().region ?? "";
+  return ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "CR", "PA", "DO", "PR"].includes(region) ? "letter" : "a4";
+}
+
+/** Makes one file. `ready` is the font on screen, when it is already up to date. */
+export async function made(format: Format, work: Work, ready: Face | null, onStep?: (done: number, all: number) => void): Promise<Made> {
+  const family = work.name.trim() || "My Hand";
+  if (format === "family") {
+    const files: { name: string; bytes: Uint8Array }[] = [];
+    const all = Object.entries(weights) as [keyof typeof weights, number][];
+    for (const [at, [style, weight]] of all.entries()) {
+      onStep?.(at, all.length);
+      const face = weight === 1 && ready ? ready : await faceOf(work, weight);
+      files.push({ name: `${menuName(work)} ${styles[style].name}.otf`, bytes: await checked(openType(face, family, styles[style])) });
+    }
+    return { blob: new Blob([await zipped(files)], { type: "application/zip" }), name: fileName(family, "zip") };
+  }
+  const face = ready ?? (await faceOf(work));
+  if (format === "otf") return { blob: new Blob([await checked(openType(face, family))], { type: "font/otf" }), name: fileName(family, "otf") };
+  if (format === "ttf") return { blob: new Blob([await checked(trueType(face, family))], { type: "font/ttf" }), name: fileName(family, "ttf") };
+  if (format === "woff") return { blob: new Blob([await checked(await webFont(openType(face, family)))], { type: "font/woff" }), name: fileName(family, "woff") };
+  return { blob: new Blob([await proof(work, face)], { type: "application/pdf" }), name: fileName(t("{name} proof", { name: family }), "pdf") };
+}
+
+function proof(work: Work, face: Face): Promise<Uint8Array<ArrayBuffer>> {
+  const drawn = [...face.glyphs.values()].filter((glyph) => !glyph.made).length;
+  const all = [...face.glyphs.values()].filter((glyph) => glyph.pieces.length).length;
+  const added = Object.keys(work.letters).filter((character) => !characters.includes(character)).join("");
+  const pages = proofPages({
+    face,
+    name: work.name,
+    text: work.text,
+    groups: [...groups.map((group) => group.characters), added].filter(Boolean),
+    size: usualPaper(),
+    words: {
+      facts: `${plural(drawn, "{count} character drawn", "{count} characters drawn")}, ${plural(all - drawn, "{count} made from them", "{count} made from them")}`,
+      sizes: t("Falling sizes"),
+      glyphs: t("All glyphs. The blue ones are made from the drawn ones."),
+      pairs: t("Strongest corrections between pairs, in thousandths of the font size"),
+      date: new Intl.DateTimeFormat(locale(), { dateStyle: "long" }).format(new Date()),
+    },
+  });
+  return pdfFile(pages, { title: work.name, words: drawWords });
+}
+
+/** The empty sheet with boxes for these characters. Its title is written in the house hand. */
+export function emptySheet(chosen: ReadonlySet<string>, size: PaperSize): Page {
+  const title = t("Write one character in each box");
+  const face = cast(starter());
+  const can = [...title].every((character) => face.glyphs.has(character));
+  const em = Math.min(8, (100 / Math.max(1, setLine(face, title).width)) * 1000);
+  return sheetPage(
+    chosen,
+    size,
+    { title, how: [t("Use a dark felt pen and stand on the red line."), t("Then photograph the whole sheet from above.")], foot: "fontlab.deadlymind.com" },
+    can ? (painter, x, y) => void paintLine(painter, face, title, x, y, em, "#1F2BD1") : undefined,
+  );
+}
+
+export async function sheetFile(chosen: ReadonlySet<string>, size: PaperSize, format: "pdf" | "png"): Promise<Made> {
+  const page = emptySheet(chosen, size);
+  const name = fileName(t("Paper sheet"), format);
+  if (format === "pdf") return { blob: new Blob([await pdfFile([page], { title: t("Paper sheet"), words: drawWords })], { type: "application/pdf" }), name };
+  const canvas = document.createElement("canvas");
+  // 200 dots per inch.
+  paintPage(canvas, page, 200 / 25.4);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("This browser cannot write pictures.");
+  return { blob, name };
+}
+
+export function paintPage(canvas: HTMLCanvasElement, page: Page, scale: number): void {
+  canvas.width = Math.round(page.width * scale);
+  canvas.height = Math.round(page.height * scale);
+  const context = canvas.getContext("2d");
+  if (context) page.paint(canvasPainter(context, scale, pageFont()));
+}
