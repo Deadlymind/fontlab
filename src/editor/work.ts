@@ -1,9 +1,10 @@
 // What the editor changes, as plain functions on plain values.
 import { characters } from "@/engine/characters";
+import { sourcesOf } from "@/engine/derive";
 import { type Spacing, usualSpacing } from "@/engine/face";
 import { guides, isStroke, type Letter, outlineOf, reink } from "@/engine/letter";
 import type { Pen } from "@/engine/marks";
-import type { Project } from "@/engine/project";
+import { isDrawable, type Project } from "@/engine/project";
 import { starter } from "@/engine/starter";
 
 /** Everything that can be undone. Which letter is on the board is not part of it. */
@@ -58,9 +59,10 @@ export function changedLetter(before: Work, after: Work): string | null {
   return changed.length === 1 ? changed[0] : null;
 }
 
-/** Characters of a text that nobody has drawn and that cannot be made from anything drawn. */
+/** What is still to be drawn for a text. Where there is no Ä yet that is A, because Ä is made from it. */
 export function missingIn(text: string, known: { has: (character: string) => boolean }): string[] {
-  return [...new Set(text.replace(/\s/g, ""))].filter((character) => !known.has(character));
+  const lacking = [...new Set(text)].filter((character) => isDrawable(character) && !known.has(character));
+  return [...new Set(lacking.flatMap(sourcesOf))].filter((character) => !known.has(character));
 }
 
 /**

@@ -50,10 +50,10 @@ function handles(contours: readonly Contour[]): { lines: string; ends: [number, 
 
 export function Contours() {
   useLocale();
-  const { mine, drawn } = useHands();
+  const { letters } = useHands();
   const [at, setAt] = useState(100);
   const facts = useMemo(() => {
-    const letter = drawn ? mine : starterLetter("a");
+    const letter = letters.a ?? starterLetter("a");
     const field = fieldOf(letter);
     const loops = field ? loopsOf(field) : [];
     const contours = outlineOf(letter)?.contours ?? [];
@@ -68,7 +68,7 @@ export function Contours() {
       }),
       box: outlineOf(letter)?.box ?? { left: 285, right: 715, bottom: 0, top: 470 },
     };
-  }, [mine, drawn]);
+  }, [letters]);
   const stage = stages.findIndex((end) => at <= end);
   const inked = useMemo(() => {
     if (at <= stages[0] || at > stages[1]) return null;
@@ -95,8 +95,8 @@ export function Contours() {
       <div className="contours-sheet">
         <svg viewBox={`${cx - side / 2} ${cy - side / 2} ${side} ${side}`} role="img" aria-label={t("The letter a, as {stage}", { stage: steps[stage].title })}>
           <path className="contours-ink" style={{ opacity: at <= stages[0] ? 0 : at <= stages[1] ? 1 : 1 - last * 0.72 }} d={inked ?? loopData(facts.loops)} />
-          {at <= stages[1] ? dotsShown.map(([x, y]) => <circle key={`${x} ${y}`} className="contours-dot" cx={x} cy={y} r={2.6} />) : null}
-          {at > stages[1] && last < 1 ? <g style={{ opacity: 1 - last }}>{edgeShown.map(([x, y]) => <circle key={`${x} ${y}`} className="contours-step" cx={x} cy={y} r={1.5} />)}</g> : null}
+          {at <= stages[1] ? dotsShown.map(([x, y], index) => <circle key={index} className="contours-dot" cx={x} cy={y} r={2.6} />) : null}
+          {at > stages[1] && last < 1 ? <g style={{ opacity: 1 - last }}>{edgeShown.map(([x, y], index) => <circle key={index} className="contours-step" cx={x} cy={y} r={1.5} />)}</g> : null}
           {last > 0 ? (
             <g style={{ opacity: last }}>
               <path className="contours-line" d={pathData(facts.contours)} />

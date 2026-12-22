@@ -6,7 +6,7 @@ import { longestName } from "@/engine/project";
 import { t } from "@/i18n";
 import { save, SendMenu, toast } from "@/kit";
 import { useLocale } from "@/use-locale";
-import { factsOf, type Format, made, menuName } from "./exports";
+import { factsOf, type Format, made, menuName, titleOf } from "./exports";
 import { Menu, MenuRow } from "./Menu";
 import { useDesk } from "./useDesk";
 import { drawnCount } from "./work";
@@ -37,7 +37,7 @@ export function useDownload(): { busy: string | null; download: (format: Format)
 export function Bar({ onOpen }: { onOpen: () => void }) {
   useLocale();
   const desk = useDesk();
-  const { work, live, change, untouched, savedAt, refused } = desk;
+  const { work, live, change, untouched, saving, savedAt, refused } = desk;
   const { busy, download } = useDownload();
   const menu = menuName(work);
   const formats: readonly { format: Format; title: string; note: string }[] = [
@@ -60,12 +60,12 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
         autoComplete="off"
         data-user-content=""
         onChange={(event) => {
-          const name = event.currentTarget.value.replace(/\p{Cc}/gu, "");
+          const name = event.currentTarget.value.replace(/\p{Cc}/gu, "").trimStart();
           change((now) => ({ ...now, name }), "name");
         }}
       />
       <p className="bar-saved small" data-refused={refused}>
-        {refused ? t("This browser stores nothing. Save the project before you leave.") : savedAt ? t("Saved on this device") : ""}
+        {refused ? t("This browser stores nothing. Save the project before you leave.") : saving ? t("Saving") : savedAt ? t("Saved on this device") : ""}
       </p>
       <div className="bar-files">
         <Menu
@@ -105,7 +105,7 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
         >
           <div className="menu-facts small">
             <p>{live ? factsOf(live.face) : ""}</p>
-            {menu === work.name.trim() ? null : <p>{t("Font menus show it as “{name}”.", { name: menu })}</p>}
+            {menu === titleOf(work) ? null : <p>{t("Font menus show it as “{name}”.", { name: menu })}</p>}
           </div>
           {formats.map(({ format, title, note }) => (
             <MenuRow key={format} title={title} note={note} onClick={() => void download(format)} />

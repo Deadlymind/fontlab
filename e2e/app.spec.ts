@@ -261,6 +261,31 @@ test("draws, undoes, redoes and downloads a font", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("asks for the letter behind an accented one, and gives a font without a name a name", async ({ page }) => {
+  await editor(page, "/editor/#own");
+  await draw(page, board(page), round);
+  // The accent of the last e comes on its own, as in file names from a Mac.
+  const text = page.getByRole("textbox", { name: "Preview text" });
+  await text.fill("Äa ae\u0301");
+  await expect(text).toHaveValue("Äa aé");
+  const strip = page.locator(".field-foot");
+  await expect(strip).toContainText("2 characters of your text are not drawn yet.");
+  await strip.getByRole("button", { name: "Draw A" }).click();
+  await expect(board(page)).toHaveAccessibleName("Drawing board for A");
+
+  const name = page.getByRole("textbox", { name: "Font family" });
+  await name.fill("   ");
+  await expect(name).toHaveValue("");
+  const project = page.getByRole("button", { name: "Project", exact: true });
+  await project.click();
+  await page.getByRole("button", { name: "Load sample" }).click();
+  await expect(name).toHaveValue("Shopping List");
+  await project.click();
+  await page.getByRole("button", { name: "Go back to “My Hand”" }).click();
+  await expect(page.getByText("Opened “My Hand”")).toBeVisible();
+  await expect(page.locator(".letters-count")).toHaveText("1 of 87");
+});
+
 test("finds the draft again after a reload", async ({ page }) => {
   await editor(page, "/editor/#own");
   await draw(page, board(page), round);
@@ -275,6 +300,33 @@ test("finds the draft again after a reload", async ({ page }) => {
   await expect(page.getByText("Nothing is saved in this browser at the moment.")).toBeVisible();
   await editor(page);
   await expect(page.locator(".letters-count")).toHaveText("87 of 87");
+});
+
+test("two tabs with different letters lose neither", async ({ page, context }) => {
+  const second = await context.newPage();
+  const drawn = (tab: Page, character: string) => expect(tab.locator(`.cell[data-character=${character}]`)).toHaveAttribute("data-drawn", "true");
+  await editor(page, "/editor/#own");
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await editor(second);
+  // Changes in the first moment after opening do not count as made by hand.
+  await second.waitForTimeout(1200);
+  for (const [tab, character] of [
+    [page, "a"],
+    [second, "b"],
+  ] as const) {
+    await tab.bringToFront();
+    await tab.keyboard.press(character);
+    await draw(tab, board(tab), character === "a" ? round : upright);
+    await tab.waitForFunction(() => document.querySelector(".bar-saved")?.textContent === "Saving");
+    await expect(tab.getByText("Saved on this device")).toBeVisible();
+    await drawn(tab, character);
+  }
+  await editor(second);
+  await drawn(second, "b");
+  await second.getByRole("button", { name: "Show the other one" }).click();
+  await drawn(second, "a");
+  await expect(second.locator(".letters-count")).toHaveText("1 of 87");
+  await second.close();
 });
 
 test("offers every format, and each file is what it says", async ({ page }) => {

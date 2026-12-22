@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { report, settle, shoot, watch } from "./site";
 
-const words = ["", "a", "abba bab", "Ärger? 100 % Öl & “Zitat” – ça va!", "漢字 και ωραία 🙂 عربي", "The quick brown fox\n\njumps, over", "AVATo ".repeat(300)];
+const words = ["", "a", "abba bab", "Ärger? 100 % Öl & “Zitat” – ça va!", "漢字 και ωραία 🙂 عربي", "Zoe\u0308 q\u0303 👩\u200D💻 \u200F❤\uFE0F", "The quick brown fox\n\njumps, over", "AVATo ".repeat(300)];
 const names = ["", "   ", "Zoë/’s: \"Hand\" <b>", "名前", "x".repeat(200)];
 const numbers = ["-9999", "0", "77", "1e9", "", "3.7"];
 const keys = ["z", "z", "z", "y", "Shift+Z", "a", "a", "c"].map((key) => `ControlOrMeta+${key}`).concat("Delete", "Backspace", "Escape", "Space", "PageUp", "PageDown", "ArrowLeft", "ArrowUp", "Shift+ArrowRight", "Shift+ArrowDown", "q", "Q", "7");
@@ -11,6 +11,9 @@ const keys = ["z", "z", "z", "y", "Shift+Z", "a", "a", "c"].map((key) => `Contro
 type Box = { x: number; y: number; width: number; height: number };
 type Kinds = Record<string, () => Promise<unknown>>;
 type Pace = Record<string, { times: number; longest: number }>;
+
+// A step that cannot be taken should say so, not use up the whole time.
+test.use({ actionTimeout: 10_000 });
 
 /** The same row of numbers from 0 to 1 for the same seed. */
 function dice(seed: number): () => number {
@@ -65,7 +68,8 @@ function hands(page: Page, seed: number) {
 /** How long the page was busy at a stretch since the last question, in milliseconds. */
 const busy = (page: Page) => page.evaluate(() => Math.max(0, ...((Reflect.get(window, "busyTimes") as number[] | undefined)?.splice(0) ?? [])));
 
-async function open(page: Page, address: string): Promise<{ problems: string[]; pace: Pace }> {
+/** Opens a page and measures it. `slower` is how many times slower than this computer the device is. */
+async function open(page: Page, address: string, slower: number): Promise<{ problems: string[]; pace: Pace }> {
   const problems = watch(page);
   page.on("filechooser", () => undefined);
   await page.addInitScript(() => {
@@ -73,8 +77,9 @@ async function open(page: Page, address: string): Promise<{ problems: string[]; 
     Reflect.set(window, "busyTimes", times);
     new PerformanceObserver((list) => times.push(...list.getEntries().map((entry) => Math.round(entry.duration)))).observe({ type: "longtask", buffered: true });
   });
+  if (slower > 1) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: slower });
   await page.goto(address);
-  await settle(page, 900);
+  await settle(page, 900 * slower);
   return { problems, pace: { opening: { times: 1, longest: await busy(page) } } };
 }
 
@@ -87,24 +92,29 @@ async function walk(page: Page, kinds: Kinds, order: readonly string[], problems
 }
 
 /** The saved project, without the letter that happens to be on the board. */
-async function project(page: Page): Promise<unknown> {
+async function project(page: Page): Promise<Record<string, unknown>> {
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("ControlOrMeta+s")]);
   return { ...JSON.parse(readFileSync(await download.path(), "utf8")), current: null };
 }
+/** The font of the last visit is back on the desk. */
+const awake = async (page: Page) => {
+  await settle(page);
+  await expect(page.locator(".studio")).toHaveAttribute("aria-busy", "false");
+};
 const leaveField = (page: Page) => page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
 
-for (const [device, width, height, seed] of [
-  ["a laptop", 1280, 720, 7],
-  ["a laptop", 1280, 720, 8],
-  ["a laptop", 1280, 720, 9],
-  ["a phone", 390, 844, 11],
-  ["a phone", 390, 844, 12],
-  ["a phone", 390, 844, 13],
+for (const [device, width, height, seed, slower] of [
+  ["a laptop", 1280, 720, 21, 1],
+  ["a laptop", 1280, 720, 22, 1],
+  ["a laptop", 1280, 720, 23, 1],
+  ["a phone", 390, 844, 13, 1],
+  ["a slow phone", 390, 844, 31, 4],
+  ["a slow phone", 390, 844, 32, 4],
 ] as const) {
   test(`random steps on ${device} leave a working font (${seed})`, async ({ page }) => {
     test.setTimeout(170_000);
     await page.setViewportSize({ width, height });
-    const { problems, pace } = await open(page, "/editor/");
+    const { problems, pace } = await open(page, "/editor/", slower);
     const { under, pick, sheet, drag, stroke, click, number } = hands(page, seed);
     const kinds: Kinds = {
       stroke,
@@ -126,17 +136,18 @@ for (const [device, width, height, seed] of [
         await drag(box && { ...box, x: box.x - 30, width: box.width + 60 }, 2);
       },
       menu: async () => {
-        await page.locator(".bar-file").click();
         const rows = page.locator(".menu-row:enabled:visible", { hasText: /Start blank|Load sample|Go back to/ });
+        // The space bar may have opened it before.
+        if (!(await rows.count())) await page.locator(".bar-file").click();
         await rows.nth(under(await rows.count())).click();
       },
       reload: async () => {
         await page.reload();
-        await settle(page, 600);
+        await awake(page);
       },
     };
     const mix = ["stroke", "stroke", "stroke", "click", "click", "click", "click", "key", "key", "key", "number", "number", "words", "space", "space", "name", "menu"];
-    const some = () => Array.from({ length: 110 }, () => pick(mix));
+    const some = () => Array.from({ length: slower > 1 ? 50 : 110 }, () => pick(mix));
     await walk(page, kinds, [...some(), "reload", ...some()], problems, pace);
     report(`pace-${width}-${seed}`, pace);
     await page.keyboard.press("Escape");
@@ -166,37 +177,48 @@ for (const [device, width, height, seed] of [
     const status = await page.evaluate(async (data) => (await new FontFace("Shuffled", Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))).load()).status, font);
     expect(status).toBe("loaded");
 
-    await page.waitForTimeout(1500);
+    await expect(page.locator(".bar-saved")).toHaveText("Saved on this device");
     await page.reload();
-    await settle(page, 900);
+    await awake(page);
     expect(await project(page)).toEqual(whole);
+    // A saved file opens again, whatever has got into it.
+    const file = { ...whole, name: "Opened again", current: "a" };
+    await page.locator("input[type=file][accept*='.json']").setInputFiles({ name: "again.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+    await expect(page.locator(".bar-name")).toHaveValue(file.name);
+    expect(await project(page)).toEqual({ ...file, current: null });
     expect(problems).toEqual([]);
   });
 }
 
-test("random steps on the front page leave a drawn letter in every headline", async ({ page }) => {
-  test.setTimeout(120_000);
-  const { problems, pace } = await open(page, "/");
-  const { pick, sheet, stroke, click, number } = hands(page, 5);
-  const kinds: Kinds = {
-    stroke,
-    tools: () => click(".missing-tools"),
-    stages: () => click(".contours"),
-    kerning: () => click(".whites"),
-    number: () => number("main"),
-    photo: () => click(".paper-tools"),
-    key: async () => {
-      await sheet.focus();
-      await page.keyboard.press(pick(["Space", "ArrowUp", "Shift+ArrowLeft", "Escape", "ControlOrMeta+z"]));
-    },
-  };
-  const mix = ["stroke", "stroke", "stroke", "tools", "tools", "tools", "stages", "kerning", "number", "number", "key", "key"];
-  await walk(page, kinds, ["photo", ...Array.from({ length: 120 }, () => pick(mix)), "photo"], problems, pace);
-  report("pace-home", pace);
-  await page.keyboard.press("Escape");
-  await stroke();
-  await expect(page.locator(".missing-tools [role=status]")).toHaveText(/ on this page (is|are) now yours\.$/);
-  await expect.poll(() => page.locator(".falls h2").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Own Hand");
-  await expect(page.locator(".paper-tools [role=status]")).toHaveText(/^87 characters read in [\d.]+ seconds\.$/, { timeout: 40_000 });
-  expect(problems).toEqual([]);
-});
+for (const [device, width, height, seed, slower] of [
+  ["a laptop", 1280, 720, 5, 1],
+  ["a slow phone", 390, 844, 6, 4],
+] as const) {
+  test(`random steps on the front page leave a drawn letter in every headline, on ${device}`, async ({ page }) => {
+    test.setTimeout(170_000);
+    await page.setViewportSize({ width, height });
+    const { problems, pace } = await open(page, "/", slower);
+    const { pick, sheet, stroke, click, number } = hands(page, seed);
+    const kinds: Kinds = {
+      stroke,
+      tools: () => click(".missing-tools"),
+      stages: () => click(".contours"),
+      kerning: () => click(".whites"),
+      number: () => number("main"),
+      photo: () => click(".paper-tools"),
+      key: async () => {
+        await sheet.focus();
+        await page.keyboard.press(pick(["Space", "ArrowUp", "Shift+ArrowLeft", "Escape", "ControlOrMeta+z"]));
+      },
+    };
+    const mix = ["stroke", "stroke", "stroke", "tools", "tools", "tools", "stages", "kerning", "number", "number", "key", "key"];
+    await walk(page, kinds, ["photo", ...Array.from({ length: slower > 1 ? 60 : 120 }, () => pick(mix)), "photo"], problems, pace);
+    report(`pace-home-${width}`, pace);
+    await page.keyboard.press("Escape");
+    await stroke();
+    await expect(page.locator(".missing-tools [role=status]")).toHaveText(/ on this page (is|are) now yours\.$/);
+    await expect.poll(() => page.locator(".falls h2").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Own Hand");
+    await expect(page.locator(".paper-tools [role=status]")).toHaveText(/^87 characters read in [\d.]+ seconds\.$/, { timeout: 40_000 });
+    expect(problems).toEqual([]);
+  });
+}

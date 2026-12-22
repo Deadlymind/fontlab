@@ -62,6 +62,10 @@ it("knows which single letter an undo has changed", () => {
 it("finds what a text still needs", () => {
   expect(missingIn("Aha, a baa", new Set("Aa,"))).toEqual(["h", "b"]);
   expect(missingIn(" \n", new Set())).toEqual([]);
+  // Accented letters come from plain ones, and the pen writes quotes by itself.
+  expect(missingIn("Ärger “für” Zoë, ½", new Set("rgfZo,"))).toEqual(["A", "e", "u", "1", "/", "2"]);
+  // Accents on their own, joiners and marks for the direction of writing are nothing that anybody could draw.
+  expect(missingIn("e\u0301 \u{1F469}\u200D\u{1F4BB} \u200F\uFE0F漢", new Set("e"))).toEqual(["\u{1F469}", "\u{1F4BB}", "漢"]);
 });
 
 it("knows how high a character usually is", () => {

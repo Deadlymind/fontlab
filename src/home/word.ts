@@ -1,5 +1,5 @@
 // The big word on the first screen, with a gap where the letter a belongs.
-import { castFor, together } from "@/engine/face";
+import { castFor, together, usualSpacing } from "@/engine/face";
 import { starter } from "@/engine/starter";
 import { type Box, pathData } from "@/engine/vector";
 
@@ -16,7 +16,8 @@ export type Spelled = {
 
 export function spell(word: string): Spelled {
   const missing = word.toLowerCase().indexOf("a");
-  const face = castFor(word, starter());
+  // Only the widths count here, so nothing else has to be measured.
+  const face = castFor(word, starter(), { ...usualSpacing, kerning: false, vary: 0 });
   const letters: { path: string; x: number }[] = [];
   let gap = 0;
   let x = 0;

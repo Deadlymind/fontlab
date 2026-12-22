@@ -14,6 +14,7 @@ import { fileName, type History, readKey, removeKey, save, toast, useDraft, useH
 import { before as shelf, draft, type FromHome, fromHome } from "@/site/handover";
 import { remember } from "@/site/returning";
 import { useLocale } from "@/use-locale";
+import { titleOf } from "./exports";
 import { type Live, useLive } from "./live";
 import { allCharacters, changedLetter, drawnCount, isDrawn, missingIn, ownWork, sampleWork, type Work, withLetter, withLetters, withPen, withSides } from "./work";
 
@@ -93,6 +94,8 @@ export type Desk = {
   readonly before: string | null;
   readonly goBack: () => void;
   readonly takeLetters: (letters: Readonly<Record<string, Letter>>, name?: string) => void;
+  /** True while the last change waits to be written to this device. */
+  readonly saving: boolean;
   readonly savedAt: number | null;
   readonly refused: boolean;
 
@@ -164,7 +167,7 @@ function useMakeDesk(): Desk {
     },
     [reset],
   );
-  const { ready, savedAt, refused } = useDraft<Kept>(draft.name, keep, unpack, draft.version);
+  const { ready, savedAt, pending, refused } = useDraft<Kept>(draft.name, keep, unpack, draft.version);
   useEffect(() => {
     if (ready) remember(savedAt !== null);
   }, [ready, savedAt]);
@@ -207,7 +210,7 @@ function useMakeDesk(): Desk {
         const added = withLetters(work, letters);
         change(added);
         setCurrent(names.length === 1 ? shown : rest(added.letters));
-        toast.success(t("Added to “{name}”", { name: work.name }), takeBack(work, added));
+        toast.success(t("Added to “{name}”", { name: titleOf(work) }), takeBack(work, added));
       }
     },
     [untouched, work, change, replace, takeBack],
@@ -366,17 +369,18 @@ function useMakeDesk(): Desk {
       try {
         if (file.size > mostBytes) throw new ProjectError("This file is too large for a FontLab project.");
         const { current: on, ...opened } = readProject(await file.text());
-        replace({ ...opened, text: opened.text || work.text }, on, t("Opened “{name}”", { name: opened.name }));
+        replace({ ...opened, text: opened.text || work.text }, on, t("Opened “{name}”", { name: titleOf(opened) }));
       } catch (error) {
         toast.error(t(error instanceof ProjectError ? error.message : "The file could not be read."), { description: t("Choose a FontLab project saved as JSON.") });
       }
     },
-    saveProject: () => save(new Blob([writeProject({ ...work, current })], { type: "application/json" }), fileName(`${work.name || t("My Hand")}.fontlab`, "json"), { next: [] }),
-    before: kept && kept.work !== work ? kept.work.name : null,
+    saveProject: () => save(new Blob([writeProject({ ...work, current })], { type: "application/json" }), fileName(`${titleOf(work)}.fontlab`, "json"), { next: [] }),
+    before: kept && kept.work !== work ? titleOf(kept.work) : null,
     goBack: () => {
-      if (kept) replace(kept.work, kept.current, t("Opened “{name}”", { name: kept.work.name }));
+      if (kept) replace(kept.work, kept.current, t("Opened “{name}”", { name: titleOf(kept.work) }));
     },
     takeLetters,
+    saving: pending && !untouched,
     savedAt: untouched ? null : savedAt,
     refused,
 

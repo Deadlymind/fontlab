@@ -26,6 +26,9 @@
 /* Sheets */
 html:has(.k-sheet[open]) {
   overflow: hidden;
+}
+/* The page keeps the room of its scrollbar, if it has one, so nothing moves. */
+html[data-k-scrolls]:has(.k-sheet[open]) {
   scrollbar-gutter: stable;
 }
 .k-sheet {

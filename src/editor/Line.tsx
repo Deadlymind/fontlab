@@ -14,6 +14,18 @@ import { drawnCount, withPair, withSides, withSpacing } from "./work";
 
 export const lacking = (count: number): string => plural(count, "{count} character of your text is not drawn yet.", "{count} characters of your text are not drawn yet.");
 
+/** Joins a letter and an accent that come one after the other, as in file names from a Mac. The caret stays where it is. */
+function composed(field: HTMLTextAreaElement): string {
+  const { value, selectionEnd } = field;
+  const text = value.normalize("NFC");
+  if (text !== value) {
+    const caret = value.slice(0, selectionEnd).normalize("NFC").length;
+    field.value = text;
+    field.setSelectionRange(caret, caret);
+  }
+  return text;
+}
+
 export function Line() {
   useLocale();
   const { work, live, untouched, change, select, missing, tab, setTab, current, sides, moveSide } = useDesk();
@@ -72,7 +84,7 @@ export function Line() {
             data-house={untouched && !live}
             style={{ fontSize: `${size}px` }}
             onChange={(event) => {
-              const text = event.currentTarget.value;
+              const text = composed(event.currentTarget);
               change((now) => ({ ...now, text }), "text");
             }}
           />

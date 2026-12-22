@@ -14,12 +14,12 @@ type Letters = Readonly<Record<string, Letter>>;
 
 // Accented letters: everything in these blocks that takes apart into a letter and marks we know.
 const blocks = [[0xc0, 0x17f], [0x1a0, 0x1b0], [0x1cd, 0x1dc], [0x218, 0x21b], [0x1ea0, 0x1ef9]] as const;
-const accented: [character: string, base: string, marks: string[]][] = [];
+const accents: [character: string, base: string, marks: string[]][] = [];
 for (const [first, last] of blocks) {
   for (let code = first; code <= last; code += 1) {
     const character = String.fromCharCode(code);
     const [base, ...marks] = character.normalize("NFD");
-    if (marks.length && marks.every((mark) => knownMarks.has(mark))) accented.push([character, base, marks]);
+    if (marks.length && marks.every((mark) => knownMarks.has(mark))) accents.push([character, base, marks]);
   }
 }
 
@@ -44,12 +44,15 @@ const outlineFrom = (contours: readonly Contour[]): Outline | null => {
   return box ? { contours, box } : null;
 };
 
-/** Everything the recipes below need to know about a font. */
-function bench(letters: Letters, weight: number) {
+/** Everything the recipes below need to know about a font. Which drawn characters they ask for is noted in `asked`. */
+function bench(letters: Letters, weight: number, asked?: Set<string>) {
   const usual = usualPen(letters);
   const pen: Pen = { ...usual, width: Math.max(8, Math.round(usual.width * weight)) };
   const thick = lineOfPen(pen);
-  const drawn = (character: string): Letter | null => (letters[character]?.length ? letters[character] : null);
+  const drawn = (character: string): Letter | null => {
+    asked?.add(character);
+    return letters[character]?.length ? letters[character] : null;
+  };
   const plain = (character: string) => {
     const letter = drawn(character);
     return letter && outlineOf(letter, weight);
@@ -176,7 +179,8 @@ const recipes: Record<string, Recipe> = {
     return [cx + (x - cx - (y - cy)) * 0.6, cy + (x - cx + y - cy) * 0.6];
   })),
   "\u00F7": ({ sized, dot }) => {
-    const [line, point] = [sized("-", 1.35, 1), dot()];
+    const line = sized("-", 1.35, 1);
+    const point = line && dot();
     return line && point && [put(line, { left: 0, middle: 240 }), put(point, { centre: widthOf(line) / 2, middle: 390 }), put(point, { centre: widthOf(line) / 2, middle: 90 })];
   },
   "\u00B1": ({ plain, sized }) => {
@@ -275,6 +279,20 @@ function accent(kit: Bench, base: string, marks: readonly string[]): Made | null
   return { pieces, like: base };
 }
 
+/**
+ * What somebody has to draw to get a character: A for Ä, a and e for æ. Nothing for what the pen writes
+ * by itself, such as quotes, and the character itself where there is no other way.
+ */
+export function sourcesOf(character: string): readonly string[] {
+  const accented = accents.find(([made]) => made === character);
+  if (accented) return [accented[1]];
+  const recipe = recipes[character];
+  if (!recipe) return [character];
+  // On an empty bench a recipe asks for what it needs, and fails.
+  const asked = new Set<string>();
+  return recipe(bench({}, 1, asked)) ? [] : [...asked];
+}
+
 /** Makes one character after the other. Characters that somebody drew are left out. */
 export function* derived(letters: Letters, weight = 1): Generator<readonly [character: string, made: Made]> {
   const kit = bench(letters, weight);
@@ -283,7 +301,7 @@ export function* derived(letters: Letters, weight = 1): Generator<readonly [char
     const pieces = recipe(kit);
     if (pieces?.length) yield [character, { pieces }];
   }
-  for (const [character, base, marks] of accented) {
+  for (const [character, base, marks] of accents) {
     if (kit.drawn(character) || !kit.drawn(base)) continue;
     const made = accent(kit, base, marks);
     if (made) yield [character, made];

@@ -15,7 +15,7 @@ import { useHands } from "./Hands";
 
 export function Specimen() {
   useLocale();
-  const { letters, mine, drawn } = useHands();
+  const { letters } = useHands();
   const [weight, setWeight] = useState(100);
   // Sample texts keep their language when a translation cannot be written with this alphabet.
   const falls = [
@@ -40,7 +40,7 @@ export function Specimen() {
   }, [weight, letters, texts]);
   useEffect(() => () => uninstall(families.weight), []);
 
-  const star = outlineOf(drawn ? mine : gap, drawn ? weight / 100 : 1);
+  const star = outlineOf(letters.a ?? gap, letters.a ? weight / 100 : 1);
   return (
     <section className="falls">
       <div className="falls-head">

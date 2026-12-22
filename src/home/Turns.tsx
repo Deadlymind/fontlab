@@ -1,6 +1,6 @@
 "use client";
 // The three forms of every letter at work. The colours show which one stands where.
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Dial } from "@/board/Dial";
 import { castFor, type Placed, setLine, together, usualSpacing } from "@/engine/face";
 import { limits } from "@/engine/project";
@@ -33,8 +33,9 @@ export function Turns() {
   useLocale();
   const { letters } = useHands();
   const [vary, setVary] = useState<number>(usualSpacing.vary);
+  const wanted = useDeferredValue(vary);
   const phrase = sample("Three bookkeepers at a bazaar");
-  const words = useMemo(() => wordsOf(setLine(castFor(phrase, { a: gap, ...letters }, { ...usualSpacing, vary }), phrase, true).glyphs), [phrase, letters, vary]);
+  const words = useMemo(() => wordsOf(setLine(castFor(phrase, { a: gap, ...letters }, { ...usualSpacing, vary: wanted }), phrase, true).glyphs), [phrase, letters, wanted]);
   return (
     <section className="turns">
       <div className="turns-words" translate="no" data-user-content="">

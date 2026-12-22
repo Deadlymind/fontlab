@@ -1,7 +1,7 @@
 "use client";
 // What the front page knows about the visitor's letter. It turns the drawn a
 // into a font and swaps it into every line that is set in the hand.
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { casting, type Face, usualSpacing } from "@/engine/face";
 import { quickType } from "@/engine/fontfile";
 import { type Letter, outlineOf } from "@/engine/letter";
@@ -21,7 +21,7 @@ type Hands = {
   readonly change: (next: Letter) => void;
   readonly undo: () => void;
   readonly canUndo: boolean;
-  /** The house alphabet with the visitor's a, or without any. */
+  /** The house alphabet with the visitor's a, or without any. It follows a moment later, so that no pen has to wait. */
   readonly letters: Readonly<Record<string, Letter>>;
 };
 const Context = createContext<Hands | null>(null);
@@ -64,6 +64,7 @@ export function HandsProvider({ children }: { children: ReactNode }) {
     const { a, ...others } = starter();
     return drawn ? { ...others, a: mine } : others;
   }, [mine, drawn]);
+  const calm = useDeferredValue(letters);
 
   // The other 86 letters are ready before the visitor has finished the first one.
   useEffect(() => {
@@ -135,7 +136,7 @@ export function HandsProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [lang, reveal]);
 
-  const value = useMemo<Hands>(() => ({ mine, drawn, count, change: (next) => set(next), undo, canUndo, letters }), [mine, drawn, count, set, undo, canUndo, letters]);
+  const value = useMemo<Hands>(() => ({ mine, drawn, count, change: (next) => set(next), undo, canUndo, letters: calm }), [mine, drawn, count, set, undo, canUndo, calm]);
   return (
     <Context value={value}>
       <div ref={root} className="home">

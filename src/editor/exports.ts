@@ -21,8 +21,10 @@ export type Format = "otf" | "ttf" | "woff" | "family" | "proof";
 /** How much thinner and fatter the strokes of the other two weights are. */
 export const weights = { light: 0.62, regular: 1, bold: 1.5 } as const;
 
+/** A font without a name still needs one, in files and in messages. */
+export const titleOf = ({ name }: Pick<Work, "name">): string => name.trim() || t("My Hand");
 /** What font menus will show. Old programs only take plain letters there. */
-export const menuName = (work: Work): string => plainName(work.name) || "My Hand";
+export const menuName = (work: Work): string => plainName(titleOf(work)) || "My Hand";
 
 /** Every browser refuses a broken font, so no broken font leaves this page. */
 async function checked(file: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
@@ -40,7 +42,7 @@ export function usualPaper(): PaperSize {
 
 /** Makes one file. `ready` is the font on screen, when it is already up to date. */
 export async function made(format: Format, work: Work, ready: Face | null, onStep?: (done: number, all: number) => void): Promise<Made> {
-  const family = work.name.trim() || "My Hand";
+  const family = titleOf(work);
   if (format === "family") {
     const files: { name: string; bytes: Uint8Array }[] = [];
     const all = Object.entries(weights) as [keyof typeof weights, number][];
@@ -72,7 +74,7 @@ function proof(work: Work, face: Face): Promise<Uint8Array<ArrayBuffer>> {
   const added = Object.keys(work.letters).filter((character) => !characters.includes(character)).join("");
   const pages = proofPages({
     face,
-    name: work.name,
+    name: titleOf(work),
     text: work.text,
     groups: [...groups.map((group) => group.characters), added].filter(Boolean),
     size: usualPaper(),
@@ -84,7 +86,7 @@ function proof(work: Work, face: Face): Promise<Uint8Array<ArrayBuffer>> {
       date: new Intl.DateTimeFormat(locale(), { dateStyle: "long" }).format(new Date()),
     },
   });
-  return pdfFile(pages, { title: work.name, words: drawWords });
+  return pdfFile(pages, { title: titleOf(work), words: drawWords });
 }
 
 /** The empty sheet with boxes for these characters. Its title is written in the house hand. */

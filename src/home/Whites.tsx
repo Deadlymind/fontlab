@@ -1,6 +1,6 @@
 "use client";
 // The white between letters, coloured in: what automatic spacing looks at.
-import { useId, useMemo, useState } from "react";
+import { useDeferredValue, useId, useMemo, useState } from "react";
 import { Dial } from "@/board/Dial";
 import { castFor, setLine, together, usualSpacing } from "@/engine/face";
 import { whiteBetween } from "@/engine/white";
@@ -16,15 +16,16 @@ export function Whites() {
   const { letters } = useHands();
   const [space, setSpace] = useState<number>(usualSpacing.space);
   const [kerning, setKerning] = useState(true);
+  const wanted = useDeferredValue(space);
   const phrase = sample("Tawny Yaks Await");
   const lines = useMemo(() => {
-    const face = castFor(phrase, { a: gap, ...letters }, { ...usualSpacing, space, kerning });
+    const face = castFor(phrase, { a: gap, ...letters }, { ...usualSpacing, space: wanted, kerning });
     return phrase.split(" ").map((word) => {
       const line = setLine(face, word);
-      const whites = line.glyphs.slice(1).map((after, at) => ({ ...whiteBetween(line.glyphs[at], after, space), kern: after.kern }));
+      const whites = line.glyphs.slice(1).map((after, at) => ({ ...whiteBetween(line.glyphs[at], after, wanted), kern: after.kern }));
       return { word, width: line.width, whites, letters: line.glyphs.map(({ glyph, x }) => ({ x, path: pathData(together(glyph.pieces).contours) })) };
     });
-  }, [phrase, letters, space, kerning]);
+  }, [phrase, letters, wanted, kerning]);
   return (
     <section className="whites">
       <div className="whites-text">
