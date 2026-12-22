@@ -693,7 +693,7 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
 @media (min-width: 1000px) and (max-height: 880px) {
   .pens-kinds label {
     min-height: 0;
-    padding: 4px 1px 7px;
+    padding: 4px 2px 7px;
   }
   .pens-kinds svg {
     height: 32px;

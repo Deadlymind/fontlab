@@ -93,7 +93,7 @@ export function Contours() {
   return (
     <section className="contours">
       <div className="contours-sheet">
-        <svg viewBox={`${cx - side / 2} ${cy - side / 2} ${side} ${side}`} role="img" aria-label={t("The letter a, as {stage}", { stage: steps[stage].title })}>
+        <svg viewBox={`${cx - side / 2} ${cy - side / 2} ${side} ${side}`} role="img" aria-label={t("The letter a. {stage}", { stage: steps[stage].title })}>
           <path className="contours-ink" style={{ opacity: at <= stages[0] ? 0 : at <= stages[1] ? 1 : 1 - last * 0.72 }} d={inked ?? loopData(facts.loops)} />
           {at <= stages[1] ? dotsShown.map(([x, y], index) => <circle key={index} className="contours-dot" cx={x} cy={y} r={2.6} />) : null}
           {at > stages[1] && last < 1 ? <g style={{ opacity: 1 - last }}>{edgeShown.map(([x, y], index) => <circle key={index} className="contours-step" cx={x} cy={y} r={1.5} />)}</g> : null}

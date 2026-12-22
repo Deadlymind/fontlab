@@ -220,7 +220,7 @@
   }
   /* The same sentences take a line or two more in other languages. */
   .word:not(:lang(en)) {
-    --rest: 512px;
+    --rest: 540px;
   }
   .word-run,
   [dir="rtl"] .word-run {
