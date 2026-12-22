@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cast, kernBetween, pairOf, setLine, together, usualSpacing } from "./face";
+import { cast, casting, kernBetween, pairOf, setLine, together, usualSpacing } from "./face";
 import { flipLetter, type Letter, moveLetter, outlineOf, type Stroke } from "./letter";
 import { bearingsOf, gapOf, kernOf, profileOf } from "./spacing";
 import { starter } from "./starter";
@@ -101,6 +101,13 @@ it("prefers a drawn letter over a made one", () => {
   const own = cast({ ...house, é: house.o });
   expect(own.glyphs.get("é")?.made).toBe(false);
   expect(own.glyphs.get("é")?.advance).not.toBe(own.glyphs.get("e")?.advance);
+});
+
+it("pauses after every character, drawn or made, so that the page stays quick while it casts", () => {
+  const work = casting(house, usualSpacing);
+  let pauses = 0;
+  while (!work.next().done) pauses += 1;
+  expect(pauses).toBeGreaterThan(cast(house).glyphs.size);
 });
 
 it("gives the same font whether it starts afresh or from the last one", () => {

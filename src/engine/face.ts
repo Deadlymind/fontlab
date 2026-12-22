@@ -89,7 +89,7 @@ export function together(pieces: readonly Piece[]): Outline {
 
 /**
  * Casts a font. A generator, so that a page can do the work in small slices:
- * it stops after every letter. `before` is the face from before the last
+ * it stops after every character. `before` is the face from before the last
  * change; what has not changed is taken from it. `complete: false` leaves out
  * accents and everything else that nobody drew, for setting a few known words.
  */
@@ -142,14 +142,12 @@ export function* casting(letters: Readonly<Record<string, Letter>>, spacing: Spa
   }
   const allMade = new Map<string, Made>();
   if (glyphs.size && complete) {
-    let count = 0;
     for (const [character, fresh] of derived(letters, weight)) {
       const old = before?.known.made.get(character);
       const made = old && alike(old, fresh) ? old : fresh;
       allMade.set(character, made);
       add(character, made, true);
-      count += 1;
-      if (count % 8 === 0) yield;
+      yield;
     }
   }
   glyphs.set(" ", { character: " ", pieces: [], advance: spacing.word, made: true, group: 0 });
@@ -169,7 +167,7 @@ export function* casting(letters: Readonly<Record<string, Letter>>, spacing: Spa
         const [a, b] = [earlier[first - 1], earlier[second - 1]];
         automatic[first * groups + second] = old && a && b ? old.automatic[a * oldGroups + b] : kernOf(profiles[first - 1], profiles[second - 1], spacing.space, sides[first - 1][1] + sides[second - 1][0]);
       }
-      if (first % 6 === 0) yield;
+      yield;
     }
   }
   const kerns = automatic.slice();

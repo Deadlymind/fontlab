@@ -482,6 +482,34 @@ test("sets the space between two letters by hand", async ({ page }) => {
   }
 });
 
+test("a gap keeps the focus when its line breaks somewhere else", async ({ page }) => {
+  await editor(page);
+  await page.getByRole("button", { name: "Spacing" }).first().click();
+  const holds = page.locator(".pairs-hold");
+  await holds.first().waitFor();
+  // Just the room that the longest line needs: with a little more white it breaks.
+  await page.locator(".pairs").evaluate((box) => {
+    box.style.width = `${Math.ceil(box.querySelector("svg")?.getBoundingClientRect().width ?? 0) + 3}px`;
+  });
+  await settle(page, 300);
+  const lines = () => holds.evaluateAll((all) => all.map((hold) => hold.getAttribute("y")).join());
+  const before = await lines();
+  const longest = await holds.evaluateAll((all) => {
+    const end = (hold: Element) => Number(hold.getAttribute("x")) + Number(hold.getAttribute("width"));
+    const last = all.reduce((most, hold) => (end(hold) > end(most) ? hold : most));
+    return all.findIndex((hold) => hold.getAttribute("y") === last.getAttribute("y"));
+  });
+  const hold = holds.nth(longest);
+  const [name, white] = [await hold.getAttribute("aria-label"), Number(await hold.getAttribute("aria-valuenow"))];
+  await hold.focus();
+  for (let press = 0; press < 6; press += 1) await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(lines).not.toBe(before);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => Number(await hold.getAttribute("aria-valuenow"))).toBe(white + 124);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(name);
+  await expect(board(page)).toHaveAccessibleName("Drawing board for g");
+});
+
 test("lets the forms of a letter take turns, on the page and in the file", async ({ page }) => {
   await editor(page);
   await page.waitForFunction(() => [...document.fonts].some((face) => face.family.includes("Working Hand")));

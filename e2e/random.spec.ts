@@ -128,8 +128,11 @@ for (const [device, width, height, seed, slower] of [
         const count = await whites.count();
         if (!count) return;
         const one = whites.nth(under(count));
-        await one.scrollIntoViewIfNeeded();
-        const box = await one.boundingBox();
+        // What goes away just now, with a letter that was cleared, is not dragged.
+        const box = await one
+          .scrollIntoViewIfNeeded({ timeout: 2000 })
+          .then(() => one.boundingBox({ timeout: 2000 }))
+          .catch(() => null);
         await drag(box && { ...box, x: box.x - 30, width: box.width + 60 }, 2);
       },
       menu: async () => {

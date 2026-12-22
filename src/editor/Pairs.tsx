@@ -1,7 +1,7 @@
 "use client";
 // The sample text with the white between its letters. Every white can be dragged.
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { type Face, type Glyph, kernBetween, pairOf, setLine, together } from "@/engine/face";
+import { type Face, type Glyph, kernBetween, pairOf, type Placed, setLine, together } from "@/engine/face";
 import { limits } from "@/engine/project";
 import { wrapped } from "@/engine/proof";
 import { pathData } from "@/engine/vector";
@@ -10,6 +10,10 @@ import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./useDesk";
 import { isDrawn, spacedText, withPair } from "./work";
+
+/** A line of text reaches this far above its red line, and the next one follows after this much, in font units. */
+const above = 800;
+const tall = 1080;
 
 const within = (value: number) => Math.min(limits.kern[1], Math.max(limits.kern[0], Math.round(value)));
 export const signed = (value: number) => (value > 0 ? `+${value}` : String(value).replace("-", "\u2212"));
@@ -28,30 +32,38 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
     return () => watcher.disconnect();
   }, []);
 
-  const lines = useMemo(() => {
+  // Every letter has a number that does not depend on where the lines break. So the white that somebody
+  // holds or has reached with the keyboard stays the same element when its word moves to the next line.
+  const { letters, pairs, wide, high } = useMemo(() => {
     const paths = new Map<Glyph, string>();
     const pathOf = (glyph: Glyph) => {
       const path = paths.get(glyph) ?? pathData(together(glyph.pieces).contours);
       paths.set(glyph, path);
       return path;
     };
-    return wrapped(face, spacedText(work.text, face.glyphs, Object.keys(work.letters).filter((character) => isDrawn(work.letters[character]))), size, room)
+    // Seen from the letter before it, a pair looks the same wherever it stands.
+    const whites = new Map<string, string>();
+    const whiteOf = (before: Placed, after: Placed) => {
+      const name = `${before.glyph.character}${after.glyph.character}${after.kern}`;
+      const path = whites.get(name) ?? whiteBetween({ ...before, x: 0 }, { ...after, x: after.x - before.x }, work.spacing.space).path;
+      whites.set(name, path);
+      return path;
+    };
+    const lines = wrapped(face, spacedText(work.text, face.glyphs, Object.keys(work.letters).filter((character) => isDrawn(work.letters[character]))), size, room)
       .filter(Boolean)
-      .map((line) => {
-        const { glyphs, width } = setLine(face, line);
-        const middles = glyphs.map(({ glyph, x }) => x + glyph.advance / 2);
-        return {
-          line,
-          width,
-          letters: glyphs.map(({ glyph, x }) => ({ x, path: pathOf(glyph) })),
-          pairs: glyphs.slice(1).flatMap((after, at) => {
-            const before = glyphs[at];
-            const pair = pairOf(face, before.glyph.character, after.glyph.character);
-            if (!pair) return [];
-            return [{ at, pair, shown: before.glyph.character + after.glyph.character, kern: after.kern, white: whiteBetween(before, after, work.spacing.space), from: middles[at], to: middles[at + 1] }];
-          }),
-        };
-      });
+      .map((line) => setLine(face, line));
+    const standing = lines.flatMap(({ glyphs }, row) => glyphs.map((placed, at) => ({ placed, after: glyphs.at(at + 1), y: row * tall }))).filter(({ placed }) => placed.glyph.character !== " ");
+    return {
+      letters: standing.map(({ placed, y }, number) => ({ number, x: placed.x, y, path: pathOf(placed.glyph) })),
+      pairs: standing.flatMap(({ placed, after, y }, number) => {
+        const pair = after ? pairOf(face, placed.glyph.character, after.glyph.character) : null;
+        if (!after || !pair) return [];
+        const from = placed.x + placed.glyph.advance / 2;
+        return [{ number, pair, shown: placed.glyph.character + after.glyph.character, kern: after.kern, white: whiteOf(placed, after), x: placed.x, y, from, to: after.x + after.glyph.advance / 2 }];
+      }),
+      wide: Math.max(1, ...lines.map(({ width }) => width)),
+      high: Math.max(1, lines.length) * tall,
+    };
   }, [face, work.text, work.letters, work.spacing.space, size, room]);
 
   const set = (pair: string, value: number) => change((now) => withPair(now, pair, within(value)), `pair ${pair}`);
@@ -76,7 +88,7 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   };
   const move = (event: PointerEvent<SVGRectElement>) => {
     const now = drag.current;
-    if (now?.pointer !== event.pointerId) return;
+    if (now?.pointer !== event.pointerId || !event.buttons) return;
     const by = ((event.clientX - now.x) / size) * 1000;
     if (Math.abs(event.clientX - now.x) > 2) set(now.pair, now.from + by);
   };
@@ -86,39 +98,37 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
 
   return (
     <div ref={box} className="pairs" translate="no" data-user-content="">
-      {lines.map(({ line, width, letters, pairs }, row) => (
-        // biome-ignore lint/a11y/noSvgWithoutTitle: the sliders inside have their own names
-        <svg key={`${row} ${line}`} viewBox={`0 -800 ${Math.max(1, width)} 1080`} style={{ width: `${(width / 1000) * size}px`, height: `${size * 1.08}px` }}>
-          {pairs.map(({ at, pair, white, kern }) => (
-            <path key={at} className="pairs-white" d={white.path} data-moved={kern !== 0} data-own={pair in work.spacing.pairs} data-picked={pair === picked} />
-          ))}
-          {letters.map(({ path, x }, at) => (
-            <path key={at} className="pairs-ink" d={path} transform={`translate(${x} 0)`} />
-          ))}
-          {pairs.map(({ at, pair, shown, kern, from, to }) => (
-            <rect
-              key={at}
-              className="pairs-hold"
-              x={from}
-              y={-800}
-              width={Math.max(1, to - from)}
-              height={1080}
-              role="slider"
-              tabIndex={0}
-              aria-label={t("Space between {first} and {second}", { first: [...shown][0], second: [...shown][1] })}
-              aria-valuemin={limits.kern[0]}
-              aria-valuemax={limits.kern[1]}
-              aria-valuenow={kern}
-              onFocus={() => onPick(pair)}
-              onKeyDown={(event) => press(event, pair)}
-              onPointerDown={(event) => down(event, pair)}
-              onPointerMove={move}
-              onPointerUp={up}
-              onPointerCancel={up}
-            />
-          ))}
-        </svg>
-      ))}
+      {/* biome-ignore lint/a11y/noSvgWithoutTitle: the sliders inside have their own names */}
+      <svg viewBox={`0 ${-above} ${wide} ${high}`} style={{ width: `${(wide / 1000) * size}px`, height: `${(high / 1000) * size}px` }}>
+        {pairs.map(({ number, pair, white, kern, x, y }) => (
+          <path key={number} className="pairs-white" d={white} transform={`translate(${x} ${y})`} data-moved={kern !== 0} data-own={pair in work.spacing.pairs} data-picked={pair === picked} />
+        ))}
+        {letters.map(({ number, path, x, y }) => (
+          <path key={number} className="pairs-ink" d={path} transform={`translate(${x} ${y})`} />
+        ))}
+        {pairs.map(({ number, pair, shown, kern, from, to, y }) => (
+          <rect
+            key={number}
+            className="pairs-hold"
+            x={from}
+            y={y - above}
+            width={Math.max(1, to - from)}
+            height={tall}
+            role="slider"
+            tabIndex={0}
+            aria-label={t("Space between {first} and {second}", { first: [...shown][0], second: [...shown][1] })}
+            aria-valuemin={limits.kern[0]}
+            aria-valuemax={limits.kern[1]}
+            aria-valuenow={kern}
+            onFocus={() => onPick(pair)}
+            onKeyDown={(event) => press(event, pair)}
+            onPointerDown={(event) => down(event, pair)}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerCancel={up}
+          />
+        ))}
+      </svg>
     </div>
   );
 }
