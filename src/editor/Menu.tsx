@@ -47,10 +47,10 @@ export function Menu({ button, label, className = "plain", children }: Props) {
   );
 }
 
-type RowProps = { icon?: ReactNode; title: ReactNode; note?: ReactNode; onClick: () => void; disabled?: boolean };
-export function MenuRow({ icon, title, note, onClick, disabled }: RowProps) {
+type RowProps = { icon?: ReactNode; title: ReactNode; note?: ReactNode; className?: string; onClick: () => void; disabled?: boolean };
+export function MenuRow({ icon, title, note, className = "", onClick, disabled }: RowProps) {
   return (
-    <button type="button" className="menu-row" data-close="" onClick={onClick} disabled={disabled}>
+    <button type="button" className={`menu-row ${className}`} data-close="" onClick={onClick} disabled={disabled}>
       {icon}
       <span>
         <strong>{title}</strong>

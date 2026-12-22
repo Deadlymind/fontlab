@@ -45,6 +45,10 @@ export function Commands({ onOpen, onTrace }: { onOpen: () => void; onTrace: () 
     { id: "escape", title: t("Select nothing"), group: draw, keys: "escape", onlyKeys: true, run: desk.drop, when: picked.size > 0 },
     { id: "copy", title: t("Copy letter"), group: draw, run: desk.copyLetter, when: drawn },
     { id: "paste", title: t("Paste letter"), group: draw, run: desk.pasteLetter, when: desk.canPaste },
+    // These keys are handled further down. Here they are only listed.
+    { id: "copy-keys", title: t("Copy letter"), group: draw, keys: "mod+c" },
+    { id: "paste-keys", title: t("Paste letter"), group: draw, keys: "mod+v" },
+    { id: "type-keys", title: t("Go to the character you type"), group: draw, keys: ["a", "b", "c"] },
     { id: "flip-x", title: t("Flip horizontally"), group: draw, run: () => desk.flip("x"), when: drawn, also: "mirror" },
     { id: "flip-y", title: t("Flip vertically"), group: draw, run: () => desk.flip("y"), when: drawn, also: "mirror" },
     { id: "trace", title: t("Trace letter from image"), group: draw, run: onTrace, also: "picture scan" },

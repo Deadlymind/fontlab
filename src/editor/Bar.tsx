@@ -79,6 +79,8 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
         >
           <MenuRow icon={<FolderOpen size={21} aria-hidden="true" />} title={t("Open")} note={t("A FontLab project, a photo of the sheet or a picture of a letter")} onClick={onOpen} />
           <MenuRow icon={<Save size={21} aria-hidden="true" />} title={t("Save project")} note={t("All strokes, to go on drawing anywhere")} onClick={desk.saveProject} />
+          {/* The top row of a phone has no room for this button. */}
+          <MenuRow className="menu-paper" icon={<ScanText size={21} aria-hidden="true" />} title={t("Paper sheet")} note={t("Print it and write")} onClick={() => desk.setPaper(true)} />
           <MenuRow icon={<FilePlus2 size={21} aria-hidden="true" />} title={t("Start blank")} onClick={desk.startBlank} />
           <MenuRow icon={<Shapes size={21} aria-hidden="true" />} title={t("Load sample")} onClick={desk.loadSample} disabled={untouched} />
           {desk.before === null ? null : <MenuRow icon={<History size={21} aria-hidden="true" />} title={t("Go back to “{name}”", { name: desk.before })} onClick={desk.goBack} />}

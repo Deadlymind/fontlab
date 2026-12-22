@@ -531,6 +531,13 @@ input[type="range"]:focus-visible {
   background-position: 27px center;
 }
 
+/* High contrast mode paints its own backgrounds. Sliders and switches are nothing but background, so they keep theirs. */
+@media (forced-colors: active) {
+  input[type="range"],
+  .switch input {
+    forced-color-adjust: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -49,6 +49,14 @@
 .menu-row:disabled {
   color: var(--muted);
 }
+.menu-paper {
+  display: none;
+}
+@media (max-width: 460px) {
+  .menu-paper {
+    display: flex;
+  }
+}
 .menu-facts {
   padding: 8px 12px 10px;
   border-block-end: 1px solid var(--rule);

@@ -159,6 +159,36 @@ test("front page and editor hold at every width", async ({ page }) => {
   }
 });
 
+test("the widest letter fits the board in a high and narrow window", async ({ page }) => {
+  for (const [width, height] of [
+    [1280, 1300],
+    [1024, 1366],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await editor(page);
+    await page.getByRole("button", { name: "Edit W", exact: true }).click();
+    await settle(page, 300);
+    const [sheet, ink, red] = await Promise.all([board(page), page.locator(".field .board-ink").first(), page.locator(".field-rule-base")].map((part) => part.boundingBox()));
+    if (!sheet || !ink || !red) throw new Error("no letter");
+    expect(ink.x - sheet.x, `room on the left at ${width}`).toBeGreaterThan(30);
+    expect(sheet.x + sheet.width - ink.x - ink.width, `room on the right at ${width}`).toBeGreaterThan(30);
+    // Its foot stands on the red line, give or take half a pen.
+    expect(Math.abs(ink.y + ink.height - red.y), `foot at ${width}`).toBeLessThan(sheet.height * 0.03);
+    await shoot(page, `editor-high-${width}`);
+    await page.goto("/");
+    await settle(page);
+    await shoot(page, `home-high-${width}`);
+  }
+});
+
+test("high contrast mode shows what is chosen", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+  await editor(page);
+  await settle(page, 400);
+  await shoot(page, "editor-contrast");
+  for (const chosen of [".pens-kinds label:has(:checked)", ".pens-tools [aria-pressed=true]", ".cell[aria-current]"]) await expect(page.locator(chosen).first(), chosen).toHaveCSS("outline-style", "solid");
+});
+
 test("front page and editor in German and Arabic", async ({ page }) => {
   for (const lang of ["de", "ar"]) {
     for (const [path, name] of [
@@ -563,6 +593,14 @@ test("works on a phone", async ({ browser }) => {
   await editor(page, "/editor/#own");
   await settle(page, 600);
   await shoot(page, "phone-draw");
+  // The paper sheet has no button of its own in the top row here.
+  await page.getByRole("button", { name: "Project", exact: true }).click();
+  await page.getByRole("button", { name: "Paper sheet" }).click();
+  const sheet = page.getByRole("dialog", { name: "Paper sheet" });
+  await expect(sheet).toBeVisible();
+  await settle(page, 500);
+  await shoot(page, "phone-paper");
+  await sheet.getByRole("button", { name: "Close" }).click();
   await draw(page, board(page), round);
   // The word around the letter now stands below the sheet, and must not widen the page.
   await expect(page.locator(".field-live")).toBeVisible();
@@ -586,6 +624,15 @@ test("works on a phone", async ({ browser }) => {
   await settle(page, 300);
   await shoot(page, "phone-spacing");
   expect(await overflow(page)).toEqual([]);
+  // Lying on its side, the phone still shows a board that is large enough to write on.
+  await page.setViewportSize({ width: sizes.phone.height, height: sizes.phone.width });
+  await page.getByRole("button", { name: "Draw", exact: true }).last().click();
+  await page.locator(".field").evaluate((field) => field.scrollIntoView({ block: "start", behavior: "instant" }));
+  await settle(page, 300);
+  await shoot(page, "phone-side");
+  expect((await board(page).boundingBox())?.height).toBeGreaterThan(240);
+  expect(await overflow(page)).toEqual([]);
+  await page.setViewportSize(sizes.phone);
   await page.getByRole("button", { name: "Download font" }).click();
   await settle(page, 200);
   await shoot(page, "phone-export");

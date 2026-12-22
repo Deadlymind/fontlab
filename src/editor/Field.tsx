@@ -92,9 +92,11 @@ export function Field({ onTrace }: { onTrace: () => void }) {
   return (
     <section className="field" aria-label={t("Drawing board")} data-guides={view.guides}>
       <div className="field-sheet">
-        {lines.map((name) => (
-          <i key={name} className={`field-rule field-rule-${name}`} style={{ top: down(guides[name]) }} />
-        ))}
+        <div className="field-rules" aria-hidden="true">
+          {lines.map((name) => (
+            <i key={name} className={`field-rule field-rule-${name}`} style={{ top: down(guides[name]) }} />
+          ))}
+        </div>
         <Board
           letter={letter}
           pen={pen}
