@@ -29,7 +29,7 @@ export function Whites() {
     <section className="whites">
       <div className="whites-text">
         <h2 className="hand">The white between letters counts</h2>
-        <p>FontLab measures the shapes and gives every pair the same amount of white. Where the usual space is not enough, as between T and a, it moves the letters closer. That is called kerning, and it goes into your font.</p>
+        <p>FontLab measures the shapes and evens out the white between them. Where the usual space looks too wide, as between T and a, it moves the letters closer. That is called kerning, and it goes into your font.</p>
       </div>
       <div className="whites-words" translate="no" data-user-content="">
         {lines.map(({ word, width, whites, letters: shapes }) => (

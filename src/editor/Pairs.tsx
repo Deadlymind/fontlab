@@ -78,6 +78,7 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   return (
     <div ref={box} className="pairs" translate="no" data-user-content="">
       {lines.map(({ line, width, letters, pairs }, row) => (
+        // biome-ignore lint/a11y/noSvgWithoutTitle: the sliders inside have their own names
         <svg key={`${row} ${line}`} viewBox={`0 -800 ${Math.max(1, width)} 1080`} style={{ width: `${(width / 1000) * size}px`, height: `${size * 1.08}px` }}>
           {pairs.map(({ at, pair, white, kern }) => (
             <path key={at} className="pairs-white" d={white.path} data-moved={kern !== 0} data-own={pair in work.spacing.pairs} data-picked={pair === picked} />

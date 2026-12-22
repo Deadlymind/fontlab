@@ -11,6 +11,7 @@ import { sample } from "@/hand/covers";
 import { t } from "@/i18n";
 import { fileName, type History, readKey, removeKey, save, toast, useDraft, useHistory, writeKey } from "@/kit";
 import { before as shelf, draft, type FromHome, fromHome } from "@/site/handover";
+import { remember } from "@/site/returning";
 import { useLocale } from "@/use-locale";
 import { type Live, useLive } from "./live";
 import { allCharacters, changedLetter, drawnCount, isDrawn, ownWork, sampleWork, type Work, withLetter, withLetters, withPen } from "./work";
@@ -151,6 +152,9 @@ function useMakeDesk(): Desk {
     [reset],
   );
   const { ready, savedAt, refused } = useDraft<Kept>(draft.name, keep, unpack, draft.version);
+  useEffect(() => {
+    if (ready) remember(savedAt !== null);
+  }, [ready, savedAt]);
 
   /** Puts another font on the desk. The one before stays within reach. */
   const replace = useCallback(
@@ -173,14 +177,16 @@ function useMakeDesk(): Desk {
     (letters, name) => {
       const names = Object.keys(letters);
       if (!names.length) return;
-      const rest = (all: Readonly<Record<string, Letter>>) => drawingOrder.find((character) => !isDrawn(all[character])) ?? names[0];
+      // Not the first key: an object puts its digits first.
+      const shown = drawingOrder.find((character) => character in letters) ?? names[0];
+      const rest = (all: Readonly<Record<string, Letter>>) => drawingOrder.find((character) => !isDrawn(all[character])) ?? shown;
       if (untouched || (!drawnCount(work) && !name)) {
         const fresh = ownWork(name ?? (untouched ? t("My Hand") : work.name), work.text, letters);
-        replace(fresh, name ? names[0] : rest(fresh.letters));
-      } else if (name) replace(ownWork(name, work.text, letters), names[0], t("Opened “{name}”", { name }));
+        replace(fresh, name ? shown : rest(fresh.letters));
+      } else if (name) replace(ownWork(name, work.text, letters), shown, t("Opened “{name}”", { name }));
       else {
         change(withLetters(work, letters));
-        setCurrent(names.length === 1 ? names[0] : rest({ ...work.letters, ...letters }));
+        setCurrent(names.length === 1 ? shown : rest({ ...work.letters, ...letters }));
         toast.success(t("Added to “{name}”", { name: work.name }), { action: { label: t("Undo"), onClick: () => back() } });
       }
     },
@@ -229,11 +235,11 @@ function useMakeDesk(): Desk {
     change,
     history: { canUndo, canRedo },
     undo: () => {
-      stepping.current = true;
+      stepping.current = canUndo;
       back();
     },
     redo: () => {
-      stepping.current = true;
+      stepping.current = canRedo;
       forward();
     },
 

@@ -6,10 +6,13 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 export function Modal({ title, className = "", onClose, children }: { title: string; className?: string; onClose: () => void; children: ReactNode }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const element = dialog.current;
     const from = document.activeElement;
     if (!element?.open) element?.showModal();
+    // Reading starts at the title, not at the button that closes.
+    head.current?.focus({ preventScroll: true });
     return () => {
       element?.close();
       if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
@@ -31,7 +34,7 @@ export function Modal({ title, className = "", onClose, children }: { title: str
     >
       <div className="modal-sheet">
         <header className="modal-head">
-          <h2 id={id} className="hand">
+          <h2 ref={head} id={id} tabIndex={-1} className="hand">
             {title}
           </h2>
           <button type="button" className="icon" aria-label="Close" onClick={onClose}>

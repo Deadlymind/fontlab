@@ -3,6 +3,7 @@ import { cast, kernBetween, pairOf, setLine, together, usualSpacing } from "./fa
 import { flipLetter, type Letter, outlineOf, type Stroke } from "./letter";
 import { bearingsOf, gapOf, kernOf, profileOf } from "./spacing";
 import { starter } from "./starter";
+import { whiteBetween } from "./white";
 
 const house = starter();
 const bar = (x: number, bottom = 0, top = 460): Letter => [{ pen: "mono", width: 60, angle: 0, smooth: 0, points: [x, bottom, 0.5, x, top, 0.5] } satisfies Stroke];
@@ -33,6 +34,24 @@ it("pulls T and o together and leaves n and n alone", () => {
   expect(Math.abs(kernBetween(face, "n", "o"))).toBeLessThan(40);
   expect(kernBetween(face, "T", "ö")).toBe(kernBetween(face, "T", "o"));
   expect(kernBetween(cast(house, { ...usualSpacing, kerning: false }), "T", "o")).toBe(0);
+});
+
+it("draws the white from ink to ink, also under the bar of a T", () => {
+  const face = cast(house);
+  for (const pair of ["To", "nn", "AV", "Ya", "LT"]) {
+    const [a, b] = setLine(face, pair).glyphs;
+    const before = profileOf(together(a.glyph.pieces));
+    const after = profileOf(together(b.glyph.pieces));
+    const [end, start] = [a.x + together(a.glyph.pieces).box.right, b.x + together(b.glyph.pieces).box.left];
+    const points = [...whiteBetween(a, b, 92).path.matchAll(/(-?\d+) (-?\d+)/g)].map(([, x, y]) => [Number(x), -Number(y)] as const);
+    expect(points.length, pair).toBeGreaterThan(20);
+    // The way up runs along the first letter, the way down along the second.
+    points.forEach(([x], at) => {
+      const row = Math.floor((points[at - (at % 2)][1] + 300) / 20) - (at < points.length / 2 ? 0 : 1);
+      if (at < points.length / 2) expect(x, pair).toBeGreaterThanOrEqual(Math.floor(end - before.right[row]) - 1);
+      else expect(x, pair).toBeLessThanOrEqual(Math.ceil(start + after.left[row]) + 1);
+    });
+  }
 });
 
 it("never lets the ink of two neighbours touch", () => {

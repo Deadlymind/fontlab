@@ -46,7 +46,11 @@ export function useLive(work: Work): Live | null {
       }
       busy.current = false;
     };
-    follow().catch(unlessStopped);
+    follow().catch((error: unknown) => {
+      // The next change gets a new try. Until then the last good font stays.
+      busy.current = false;
+      unlessStopped(error);
+    });
   }, [work]);
 
   return live;

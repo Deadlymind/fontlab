@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { preload } from "react-dom";
 import { Arrive } from "@/kit/Arrive";
 import { openGraph, product, twitter } from "@/site/product";
+import { lookBack } from "@/site/returning";
 import { Shell } from "@/site/Shell";
 import "./globals.css";
 import { LanguageRuntime } from "./language";
@@ -33,6 +34,8 @@ export default function Layout({ children }: { children: ReactNode }) {
     <html lang="en" className={work.variable} suppressHydrationWarning>
       <body>
         <Arrive />
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed text, nothing from outside goes in */}
+        <script dangerouslySetInnerHTML={{ __html: lookBack }} />
         <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>

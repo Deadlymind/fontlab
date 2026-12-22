@@ -144,8 +144,15 @@ function closest(before: Profile, after: Profile, room: number): { nearest: numb
 /** Corrections smaller than this are left out: nobody sees them, and the font stays small. */
 export const smallest = 6;
 
+/**
+ * Deep under an overhang, such as the bar of a T, a letter looks crowded long before the white is as small as
+ * elsewhere. So beyond this correction only a part of the rest is made.
+ */
+const deep = -90;
+const gentle = (kern: number) => (kern < deep ? deep + (kern - deep) * 0.6 : kern);
+
 /** What to add to the space between two letters, in font units. */
 export function kernOf(before: Profile, after: Profile, space: number, given: number): number {
-  const wanted = Math.round(gapOf(before, after, space) - given);
+  const wanted = Math.round(gentle(gapOf(before, after, space) - given));
   return Math.abs(wanted) < smallest ? 0 : Math.max(-320, Math.min(160, wanted));
 }

@@ -64,6 +64,13 @@
   left: var(--side);
   width: calc(var(--units) * 1em);
 }
+[dir="rtl"] .word-run {
+  left: auto;
+  right: var(--side);
+}
+[dir="rtl"] :is(.word-hint, .word-slot .board-help) {
+  direction: rtl;
+}
 .word-letters {
   position: absolute;
   inset-inline-start: 0;
@@ -182,8 +189,10 @@
     --down: 0.13em;
     overflow: clip;
   }
-  .word-run {
+  .word-run,
+  [dir="rtl"] .word-run {
     left: calc(50vw - (var(--gap) + 0.31) * 1em);
+    right: auto;
   }
   .word-slot .board-help {
     left: 0;
@@ -433,7 +442,7 @@
 .paper-flat circle {
   fill: none;
   stroke: var(--guide);
-  stroke-width: 11;
+  stroke-width: 9;
 }
 .paper-text {
   display: grid;

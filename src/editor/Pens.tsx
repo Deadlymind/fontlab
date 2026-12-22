@@ -5,13 +5,12 @@ import { useMemo } from "react";
 import type { Tool } from "@/board/Board";
 import { Dial } from "@/board/Dial";
 import type { PenStyle } from "@/engine/field";
-import { outlineOf } from "@/engine/letter";
+import { isStroke, outlineOf } from "@/engine/letter";
 import type { Pen } from "@/engine/marks";
 import { pathData } from "@/engine/vector";
 import { writeWays } from "@/engine/write";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
-import { drawnCount } from "./work";
 import { useDesk } from "./useDesk";
 
 const tools: readonly { tool: Tool; title: string; Icon: typeof PenLine }[] = [
@@ -71,20 +70,21 @@ export function Pens() {
         <Dial label="Smoothing" value={pen.smooth} min={0} max={80} onChange={(smooth) => setPen({ smooth })} />
         {pen.pen === "marker" ? <Dial label="Angle of the edge" value={pen.angle} min={-90} max={90} onChange={(angle) => setPen({ angle })} /> : null}
       </div>
-      <div className="pens-ink">
-        {picked.size ? (
-          <p className="small quiet">Width and pen now change the strokes you picked.</p>
-        ) : (
-          <>
-            <button type="button" className="plain" disabled={!letter.length} onClick={inkLetter}>
-              {t("Rewrite {glyph} with this pen", { glyph: current })}
-            </button>
-            <button type="button" className="plain" disabled={!drawnCount(work)} onClick={inkAll}>
-              Rewrite all letters with this pen
-            </button>
-          </>
-        )}
-      </div>
+      {picked.size ? (
+        <p className="small quiet">Width and pen now change the strokes you picked.</p>
+      ) : letter.length && !letter.some(isStroke) ? (
+        <p className="small quiet">This letter was traced, so it keeps its shape.</p>
+      ) : (
+        <fieldset className="pens-ink">
+          <legend>Use this pen for</legend>
+          <button type="button" className="btn" data-user-content="" aria-label={t("Rewrite {glyph} with this pen", { glyph: current })} disabled={!letter.length} onClick={inkLetter}>
+            {current}
+          </button>
+          <button type="button" className="btn" disabled={!Object.values(work.letters).some((one) => one.some(isStroke))} onClick={inkAll}>
+            All letters
+          </button>
+        </fieldset>
+      )}
     </section>
   );
 }

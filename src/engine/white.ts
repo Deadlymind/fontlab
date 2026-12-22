@@ -18,13 +18,16 @@ export function whiteBetween(before: Placed, after: Placed, space: number): Whit
   const from = Math.max(0, Math.round(-lowest / rowHeight), Math.min(left.first, right.first));
   const to = Math.min(Math.round((top - lowest) / rowHeight) - 1, Math.max(left.last, right.last));
   if (to < from) return { path: "", middle };
-  const depth = depthOf(space) / 2 + 30;
+  const depth = depthOf(space);
   const one: string[] = [];
   const other: string[] = [];
   for (let row = from; row <= to; row += 1) {
     const y = -(lowest + row * rowHeight);
-    const x1 = Math.round(end - Math.min(depth, left.right[row]));
-    const x2 = Math.round(start + Math.min(depth, right.left[row]));
+    // From ink to ink, but no more than the spacing counts, and as near to the middle as the ink allows.
+    const [ink1, ink2] = [end - left.right[row], start + right.left[row]];
+    const half = Math.max(0, Math.min(depth, ink2 - ink1)) / 2;
+    const centre = Math.min(Math.max(middle, ink1 + half), ink2 - half);
+    const [x1, x2] = [Math.round(centre - half), Math.round(centre + half)];
     one.push(`${x1} ${y}`, `${x1} ${y - rowHeight}`);
     other.push(`${x2} ${y}`, `${x2} ${y - rowHeight}`);
   }

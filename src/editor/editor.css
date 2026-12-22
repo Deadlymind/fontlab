@@ -44,6 +44,10 @@ body:has(.studio) {
   border-block-end: 1px solid var(--rule);
   background: var(--ground);
 }
+/* More exact than language.css: this is always the visitor's own font. */
+.studio .bar .bar-name {
+  font-family: var(--hand);
+}
 .bar-name {
   flex: 0 1 auto;
   margin-inline-end: auto;
@@ -98,7 +102,7 @@ body:has(.studio) {
   grid-area: pens;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   padding: 14px var(--side) 18px;
   border-inline-end: 1px solid var(--rule);
   background: var(--ground);
@@ -187,18 +191,23 @@ body:has(.studio) {
 .line .dial {
   font-size: 0.9375rem;
 }
-.pens .dial > label {
-  margin-block-end: -4px;
-}
 .pens-ink {
-  display: grid;
-  margin-inline: -12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
 }
-.pens-ink .plain {
+.pens-ink legend {
+  margin-block-end: 6px;
+  padding: 0;
   font-size: 0.9375rem;
+  font-weight: 530;
 }
-.pens-ink p {
-  padding-inline: 12px;
+.pens-ink .btn {
+  min-width: 46px;
+  padding-inline: 14px;
 }
 
 /* Drawing field: the ruled sheet, and a strip below it that never covers the letter */
@@ -481,12 +490,14 @@ body:has(.studio) {
   background: repeating-linear-gradient(to bottom, transparent 0 calc(1.06em - 1.5px), var(--field-line) calc(1.06em - 1.5px) 1.06em, transparent 1.06em calc(1.2em + 0.16em)) local 0 0 / 100% auto;
   color: #ffffff;
   caret-color: #ffffff;
-  font-family: "Working Hand", "Ghost Hand", var(--sans);
   line-height: 1.2;
   resize: none;
   direction: ltr;
 }
-.line-text textarea[data-house="true"] {
+.studio .line-text textarea {
+  font-family: "Working Hand", "Ghost Hand", var(--sans);
+}
+.studio .line-text textarea[data-house="true"] {
   font-family: "House Hand", var(--sans);
 }
 .line-missing {
@@ -572,6 +583,11 @@ body:has(.studio) {
   padding: 16px 26px;
   background: var(--ink);
   color: var(--sheet);
+}
+
+/* Somebody who has been here before sees their own font first, not the sample for a moment. */
+html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, .letters-count, .letters-sheet, .line-text textarea, .field-foot) {
+  visibility: hidden;
 }
 
 @media (max-width: 1240px) {
@@ -667,9 +683,6 @@ body:has(.studio) {
   .pens-dials {
     grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
     gap: 6px 32px;
-  }
-  .pens-ink {
-    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
   }
   .letters,
   [dir="rtl"] .letters {

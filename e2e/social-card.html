@@ -1,0 +1,110 @@
+<!--
+  The picture that chat apps show for a link, 1200 x 630. Drawn by e2e/social.spec.ts inside the built
+  front page, so "House Hand" and the colours come from the site. The outline is the engine's own "a".
+-->
+<style>
+  .card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 700px 500px;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: #ffffff;
+    color: #15172b;
+  }
+  .card-rule {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    top: 46px;
+    border-top: 2px solid #cfd6f1;
+  }
+  .card-base {
+    top: 468px;
+    border-top: 4px solid #e03a3e;
+  }
+  .card-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 46px;
+    padding-inline-start: 60px;
+  }
+  .card-text {
+    display: flex;
+    flex-direction: column;
+    width: 604px;
+    height: 438px;
+  }
+  .card-text .hand {
+    margin-block-start: auto;
+    font-size: 94px;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  .card-text .hand:is(:lang(ru), :lang(uk), :lang(ja), :lang(ko), :lang(zh), :lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    font-size: 66px;
+    line-height: 1.24;
+  }
+  .card-text .hand:is(:lang(ja), :lang(ko), :lang(zh)) {
+    font-size: 74px;
+  }
+  .card-text .hand:is(:lang(vi)) {
+    line-height: 1.12;
+  }
+  .card-name {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding-block-start: 14px;
+  }
+  .card-name img {
+    width: 74px;
+    height: 74px;
+  }
+  .card-name .hand {
+    font-size: 62px;
+    line-height: 1;
+  }
+  .card-sheet {
+    position: relative;
+    z-index: 2;
+    background: #1f2bd1;
+  }
+  .card-sheet svg {
+    display: block;
+    width: 500px;
+    height: 630px;
+  }
+</style>
+<div class="card">
+  <div class="card-rule"></div>
+  <div class="card-rule card-base"></div>
+  <div class="card-words">
+    <div class="card-text" data-fit>
+      <p class="hand">{{text}}</p>
+    </div>
+    <div class="card-name">
+      <img src="/icon.svg" alt="" />
+      <p class="hand" lang="en">{{name}}</p>
+    </div>
+  </div>
+  <div class="card-sheet">
+    <svg viewBox="220.8 -522.2 555.6 700" aria-hidden="true">
+      <defs>
+        <clipPath id="card-ink"><path d="M0 -900H545L455 300H0Z" /></clipPath>
+        <clipPath id="card-edge"><path d="M545 -900H1200V300H455Z" /></clipPath>
+      </defs>
+      <path d="M0 -470H1200" stroke="#4a55e2" stroke-width="2.2" />
+      <path d="M0 0H1200" stroke="#ff8f94" stroke-width="4.4" />
+      <path d="M378 -3C449 -3 519 -67 569 -114C569 -82 573 -1 618 -1C636 -1 660 -11 675 -19C686 -24 726 -54 732 -63C735 -67 735 -70 735 -74C735 -81 727 -85 721 -85C708 -85 679 -71 665 -67C652 -93 647 -122 647 -151C647 -222 668 -310 680 -381L691 -448C691 -457 683 -462 675 -462C666 -462 653 -447 646 -442C614 -456 582 -471 546 -471C492 -471 445 -444 404 -412C383 -396 362 -380 344 -361C293 -306 262 -223 262 -148C262 -79 301 -3 378 -3ZM340 -192C340 -241 375 -351 415 -381C437 -398 473 -404 499 -404C536 -404 572 -382 605 -369C590 -280 573 -184 514 -112C507 -104 501 -95 492 -89C474 -75 446 -70 424 -70C363 -70 340 -142 340 -192Z" fill="#ffffff" clip-path="url(#card-ink)" />
+      <g clip-path="url(#card-edge)">
+        <path d="M378 -3C449 -3 519 -67 569 -114C569 -82 573 -1 618 -1C636 -1 660 -11 675 -19C686 -24 726 -54 732 -63C735 -67 735 -70 735 -74C735 -81 727 -85 721 -85C708 -85 679 -71 665 -67C652 -93 647 -122 647 -151C647 -222 668 -310 680 -381L691 -448C691 -457 683 -462 675 -462C666 -462 653 -447 646 -442C614 -456 582 -471 546 -471C492 -471 445 -444 404 -412C383 -396 362 -380 344 -361C293 -306 262 -223 262 -148C262 -79 301 -3 378 -3ZM340 -192C340 -241 375 -351 415 -381C437 -398 473 -404 499 -404C536 -404 572 -382 605 -369C590 -280 573 -184 514 -112C507 -104 501 -95 492 -89C474 -75 446 -70 424 -70C363 -70 340 -142 340 -192Z" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-width="3.4" />
+        <path d="M378 -3L449 -3M569 -114L519 -67M569 -114L569 -82M618 -1L573 -1M618 -1L636 -1M675 -19L660 -11M675 -19L686 -24M732 -63L726 -54M732 -63L735 -67M735 -74L735 -70M735 -74L735 -81M721 -85L727 -85M721 -85L708 -85M665 -67L679 -71M665 -67L652 -93M647 -151L647 -122M647 -151L647 -222M680 -381L668 -310M691 -448L691 -457M675 -462L683 -462M675 -462L666 -462M646 -442L653 -447M646 -442L614 -456M546 -471L582 -471M546 -471L492 -471M404 -412L445 -444M404 -412L383 -396M344 -361L362 -380M344 -361L293 -306M262 -148L262 -223M262 -148L262 -79M378 -3L301 -3M340 -192L340 -241M415 -381L375 -351M415 -381L437 -398M499 -404L473 -404M499 -404L536 -404M605 -369L572 -382M605 -369L590 -280M514 -112L573 -184M514 -112L507 -104M492 -89L501 -95M492 -89L474 -75M424 -70L446 -70M424 -70L363 -70M340 -192L340 -142" stroke="#ff8f94" stroke-width="2.2" />
+        <path d="M444 -3a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M514 -67a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M564 -82a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M568 -1a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M631 -1a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M655 -11a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M681 -24a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M721 -54a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M730 -67a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M730 -70a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M730 -81a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M722 -85a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M703 -85a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M674 -71a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M647 -93a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M642 -122a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M642 -222a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M663 -310a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M686 -457a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M678 -462a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M661 -462a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M648 -447a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M609 -456a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M577 -471a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M487 -471a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M440 -444a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M378 -396a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M357 -380a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M288 -306a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M257 -223a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M257 -79a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M296 -3a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M335 -241a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M370 -351a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M432 -398a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M468 -404a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M531 -404a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M567 -382a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M585 -280a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M568 -184a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M502 -104a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M496 -95a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M469 -75a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M441 -70a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M358 -70a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M335 -142a5 5 0 1 0 10 0a5 5 0 1 0 -10 0" fill="#ff8f94" />
+        <path d="M371 -10h14v14h-14zM562 -121h14v14h-14zM611 -8h14v14h-14zM668 -26h14v14h-14zM725 -70h14v14h-14zM728 -81h14v14h-14zM714 -92h14v14h-14zM658 -74h14v14h-14zM640 -158h14v14h-14zM673 -388h14v14h-14zM684 -455h14v14h-14zM668 -469h14v14h-14zM639 -449h14v14h-14zM539 -478h14v14h-14zM397 -419h14v14h-14zM337 -368h14v14h-14zM255 -155h14v14h-14zM371 -10h14v14h-14zM333 -199h14v14h-14zM408 -388h14v14h-14zM492 -411h14v14h-14zM598 -376h14v14h-14zM507 -119h14v14h-14zM485 -96h14v14h-14zM417 -77h14v14h-14zM333 -199h14v14h-14z" fill="#1f2bd1" stroke="#ffffff" stroke-width="3" />
+      </g>
+    </svg>
+  </div>
+</div>

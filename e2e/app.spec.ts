@@ -7,6 +7,15 @@ import { overflow, settle, shoot, sizes, watch } from "./site";
 
 type Point = readonly [x: number, y: number];
 
+/** A soft line through all points, the way a hand moves. */
+function curve(points: readonly Point[]): Point[] {
+  const at = (index: number) => points[Math.min(points.length - 1, Math.max(0, index))];
+  return points.slice(1).flatMap((_, index) => {
+    const [a, b, c, d] = [at(index - 1), at(index), at(index + 1), at(index + 2)];
+    const between = (t: number, axis: 0 | 1) => b[axis] + 0.5 * t * (c[axis] - a[axis] + t * (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis] + t * (3 * (b[axis] - c[axis]) + d[axis] - a[axis])));
+    return Array.from({ length: 9 }, (_, step): Point => [between((step + 1) / 9, 0), between((step + 1) / 9, 1)]);
+  });
+}
 /** Draws with the mouse. Points are shares of the box, 0 to 1. */
 async function draw(page: Page, board: Locator, points: readonly Point[]): Promise<void> {
   const box = await board.boundingBox();
@@ -14,10 +23,12 @@ async function draw(page: Page, board: Locator, points: readonly Point[]): Promi
   const at = ([x, y]: Point) => [box.x + x * box.width, box.y + y * box.height] as const;
   await page.mouse.move(...at(points[0]));
   await page.mouse.down();
-  for (const point of points.slice(1)) await page.mouse.move(...at(point), { steps: 6 });
+  for (const point of curve(points)) await page.mouse.move(...at(point));
   await page.mouse.up();
 }
-const round: readonly Point[] = [[0.62, 0.42], [0.5, 0.36], [0.36, 0.46], [0.34, 0.62], [0.42, 0.74], [0.56, 0.72], [0.64, 0.58], [0.66, 0.4], [0.65, 0.6], [0.7, 0.75]];
+// An a: the bowl, up to the shoulder, and down into the foot.
+const round: readonly Point[] = [[0.64, 0.46], [0.54, 0.4], [0.4, 0.45], [0.31, 0.6], [0.36, 0.735], [0.5, 0.71], [0.61, 0.58], [0.66, 0.42], [0.63, 0.6], [0.65, 0.72], [0.74, 0.69]];
+const upright: readonly Point[] = [[0.42, 0.13], [0.39, 0.4], [0.37, 0.7], [0.4, 0.5], [0.52, 0.42], [0.62, 0.5], [0.58, 0.68], [0.46, 0.74], [0.37, 0.69]];
 
 const editor = async (page: Page, path = "/editor/") => {
   await page.goto(path);
@@ -137,6 +148,29 @@ test("the letter goes along to the editor", async ({ page }) => {
   await shoot(page, "editor-from-home");
 });
 
+test("the page writes the letter when asked, and clears it again", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  await page.getByRole("button", { name: "Write it for me" }).click();
+  const status = page.locator(".missing-tools [role=status]");
+  await expect(status).toHaveText(/letters on this page are now yours/);
+  await page.getByRole("button", { name: "Clear letter" }).click();
+  await expect(page.getByRole("button", { name: "Write it for me" })).toBeVisible();
+  await expect(page.locator("[data-own]")).toHaveCount(0);
+});
+
+test("somebody who comes back never sees the sample first", async ({ page }) => {
+  await editor(page, "/editor/#own");
+  await draw(page, board(page), round);
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  // Before the draft has been read the page still holds the sample, but hides it.
+  await page.route("**/*.js", (route) => route.abort());
+  await page.goto("/editor/", { waitUntil: "commit" });
+  await page.waitForSelector(".studio");
+  await expect(page.locator(".letters-count")).toBeHidden();
+  await expect(page.locator(".bar-name")).toBeHidden();
+});
+
 test("the missing letter can be drawn with the keyboard", async ({ page }) => {
   await page.goto("/");
   await settle(page);
@@ -165,7 +199,7 @@ test("draws, undoes, redoes and downloads a font", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect(page.locator(".letters-count")).toHaveText("1 of 87");
   await page.getByRole("button", { name: "Next: b" }).click();
-  await draw(page, board(page), [[0.4, 0.14], [0.4, 0.74], [0.5, 0.45], [0.62, 0.55], [0.55, 0.74], [0.42, 0.7]]);
+  await draw(page, board(page), upright);
   await page.getByRole("textbox", { name: "Preview text" }).fill("abba bab");
   await page.getByRole("textbox", { name: "Font family" }).fill("Zoë’s Hand");
   await settle(page, 700);

@@ -85,6 +85,9 @@
   justify-content: space-between;
   gap: 20px;
 }
+.modal-head h2:focus {
+  outline: 0;
+}
 .modal-head h2.hand {
   font-size: clamp(2.25rem, 4vw, 3.4rem);
 }

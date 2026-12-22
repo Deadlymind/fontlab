@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import { readKey, removeKey, toast, writeKey } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { before, draft, fromHome } from "./handover";
+import { remember } from "./returning";
 
 /** Deletes the font that the editor keeps, with a way back until the page is left. */
 export function ClearWork() {
@@ -19,12 +20,16 @@ export function ClearWork() {
     const names = [draft.name, before, fromHome];
     const values = await Promise.all(names.map((name) => readKey(name)));
     await Promise.all(names.map(removeKey));
+    remember(false);
     setKept(false);
     toast.success(t("Cleared the saved work"), {
       action: {
         label: t("Undo"),
         onClick: () => {
-          void Promise.all(names.map((name, at) => (values[at] === undefined ? undefined : writeKey(name, values[at])))).then(() => setKept(true));
+          void Promise.all(names.map((name, at) => (values[at] === undefined ? undefined : writeKey(name, values[at])))).then(() => {
+            remember(values[0] !== undefined);
+            setKept(true);
+          });
         },
       },
     });
