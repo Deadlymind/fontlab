@@ -358,7 +358,7 @@ export default function FontLab() {
       <div className="intro">
         <div>
           <h1>Typeface editor</h1>
-          <p>Draw your own alphabet or reshape the starter lettering.</p>
+          <p>Draw your own alphabet or edit the sample letters.</p>
         </div>
         <div className="tools">
           <button
@@ -478,7 +478,7 @@ export default function FontLab() {
               className="stage drawing"
               role="application"
               translate="no"
-              aria-label={t("Arrow keys move the brush. Hold Shift for larger steps. Space draws.")}
+              aria-label={t("Move the brush with the arrow keys. Hold Shift to move farther. Press Space to draw.")}
               tabIndex={0}
               onKeyDown={stamp}
               onFocus={() => aim([width / 2, height / 2])}
@@ -723,6 +723,7 @@ export default function FontLab() {
                 className="field"
                 dir="ltr"
                 translate="no"
+                title={t("Use letters A–Z or a–z, digits, spaces and hyphens.")}
                 placeholder={fallback.spelling}
                 value={name}
                 maxLength={32}
@@ -827,10 +828,10 @@ export default function FontLab() {
               ))}
             </div>
             <p className="hint">
-              Select a character, then draw over the guide or drop a tightly
-              cropped letter image on the board. The violet line marks the
-              baseline. Type a character to select it. Focus the board and
-              use arrows to move the brush, then Space to draw.
+              Select a character or type it on your keyboard. Trace the guide
+              or drop a tightly cropped image of the letter onto the board.
+              The violet line marks the baseline. Use Tab to reach the board,
+              the arrow keys to move the brush and Space to draw.
             </p>
           </div>
           <div className="part">
@@ -857,8 +858,8 @@ export default function FontLab() {
               </button>
             </div>
             <p className="hint">
-              Save the project to edit later. Export includes the characters
-              you’ve drawn plus a space.
+              Save your project to edit it later. The exported font includes
+              the characters you’ve drawn and a space.
             </p>
           </div>
         </div>

@@ -11,18 +11,18 @@ const latin: Record<string, Record<Example, string>> = {
   },
   ru: {
     "HELLO WORLD": "PRIVET MIR", Jetstream: "Struynoe Techenie",
-    "My Hand": "Moy Pocherk", "Hand Lettered": "Ruchnaya Nadpis",
+    "My Hand": "Moy Pocherk", "Hand Lettered": "Rukopisny Shrift",
   },
   uk: {
     "HELLO WORLD": "PRYVIT SVITE", Jetstream: "Strumeneva Techiia",
-    "My Hand": "Mii Pocherk", "Hand Lettered": "Ruchnyi Napys",
+    "My Hand": "Mii Pocherk", "Hand Lettered": "Rukopysnyi Shryft",
   },
   hi: {
     "HELLO WORLD": "NAMASTE DUNIYA", Jetstream: "Jet Dhara",
     "My Hand": "Meri Likhavat", "Hand Lettered": "Hath Ki Likhavat",
   },
   bn: {
-    "HELLO WORLD": "HELLO BISHWO", Jetstream: "Jet Probaho",
+    "HELLO WORLD": "NOMOSKAR BISHWO", Jetstream: "Jet Probaho",
     "My Hand": "Amar Hater Lekha", "Hand Lettered": "Hater Lekha",
   },
   ja: {
