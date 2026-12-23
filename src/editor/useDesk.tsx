@@ -226,7 +226,8 @@ function useMakeDesk(): Desk {
   useEffect(() => {
     arrive.current = async () => {
       const wish = window.location.hash;
-      if (wish) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      // A wish is granted once, not again with every reload.
+      if (wish === "#own" || wish === "#paper") window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       const [brought, old] = await Promise.all([readKey<FromHome>(fromHome), readKey<Kept | Kept[]>(before)]).catch(() => [undefined, undefined] as const);
       // There used to be only one.
       if (old) fillShelf([old].flat());

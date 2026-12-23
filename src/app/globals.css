@@ -313,26 +313,31 @@ a:hover {
   align-items: center;
   gap: 11px;
   min-height: 44px;
+  flex: none;
   font-family: var(--hand);
   font-size: 1.75rem;
   line-height: 1;
-  white-space: nowrap;
 }
 .top-name img {
   flex: none;
+}
+/* On the link itself language.css would let it break in other languages. */
+.top-name span {
+  white-space: nowrap;
 }
 .top-pages {
   display: flex;
   flex-wrap: wrap;
   gap: 2px clamp(4px, 1vw, 14px);
 }
-.top-pages a {
+/* With .top in front, because language.css makes links in a header 13 px small in narrow windows. */
+.top .top-pages a {
   padding: 10px 10px 9px;
   border-block-end: 2px solid transparent;
   font-size: 1rem;
   font-weight: 500;
 }
-.top-pages a[aria-current="page"] {
+.top .top-pages a[aria-current="page"] {
   border-block-end-color: var(--guide);
 }
 .top-tools {
@@ -393,16 +398,38 @@ a:hover {
 .top-sheet a[aria-current="page"] {
   color: var(--pen);
 }
-@media (max-width: 860px) {
-  .top-pages {
+/* Longer words take their room from the gaps first. */
+@media (max-width: 1180px) {
+  .top:not(:lang(en)) {
+    column-gap: 14px;
+  }
+  .top:not(:lang(en)) .top-pages {
+    column-gap: 2px;
+  }
+  .top:not(:lang(en)) .top-pages a {
+    padding-inline: 6px;
+  }
+  .top:is(:lang(es), :lang(pt), :lang(ru), :lang(uk), :lang(vi)) .top-pages a {
+    font-size: 0.875rem;
+  }
+}
+/* The menu has a row for the other design. */
+@media (max-width: 880px) {
+  .top-pages,
+  .top-tools .ld-design {
     display: none;
   }
   .top-menu {
     display: grid;
   }
-  /* The menu has a row for the other design. */
-  .top-tools .ld-design {
+}
+/* The longest words need the menu a little earlier. */
+@media (max-width: 1000px) {
+  .top:is(:lang(ru), :lang(uk), :lang(vi)) :is(.top-pages, .top-tools .ld-design) {
     display: none;
+  }
+  .top:is(:lang(ru), :lang(uk), :lang(vi)) .top-menu {
+    display: grid;
   }
 }
 @media (max-width: 420px) {

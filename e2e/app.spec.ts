@@ -237,6 +237,8 @@ test("the letter goes along to the editor", async ({ page }) => {
 
 test("a letter from the front page does not replace one that is drawn already", async ({ page }) => {
   await editor(page, "/editor/#own");
+  // The wish is granted, and a reload does not repeat it.
+  await expect(page).toHaveURL(/\/editor\/$/);
   await draw(page, board(page), round);
   await expect(page.getByText("Saved on this device")).toBeVisible();
   const own = await inkOf(page).getAttribute("d");

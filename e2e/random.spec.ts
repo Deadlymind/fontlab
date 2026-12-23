@@ -10,7 +10,8 @@ const keys = ["z", "z", "z", "y", "Shift+Z", "a", "a", "c"].map((key) => `Contro
 
 type Box = { x: number; y: number; width: number; height: number };
 type Kinds = Record<string, () => Promise<unknown>>;
-type Pace = Record<string, { times: number; longest: number }>;
+type Busy = { longest: number; with: readonly string[] };
+type Pace = Record<string, { times: number } & Busy>;
 
 // A step that cannot be taken should say so, not use up the whole time.
 test.use({ actionTimeout: 10_000 });
@@ -65,8 +66,13 @@ function hands(page: Page, seed: number) {
   return { under, pick, sheet, drag, stroke, click, number };
 }
 
-/** How long the page was busy at a stretch since the last question, in milliseconds. */
-const busy = (page: Page) => page.evaluate(() => Math.max(0, ...((Reflect.get(window, "busyTimes") as number[] | undefined)?.splice(0) ?? [])));
+/** How long the page was busy at a stretch since the last question, in milliseconds, and what took the time. */
+const busy = (page: Page) =>
+  page.evaluate((): Busy => {
+    const taken = <T,>(name: string) => (Reflect.get(window, name) as T[] | undefined)?.splice(0) ?? [];
+    const [worst] = taken<{ blocked: number; with: string[] }>("busyFrames").sort((a, b) => b.blocked - a.blocked);
+    return { longest: Math.max(0, ...taken<number>("busyTimes")), with: worst?.with ?? [] };
+  });
 
 /** Opens a page and measures it. `slower` is how many times slower than this computer the device is. */
 async function open(page: Page, address: string, slower: number): Promise<{ problems: string[]; pace: Pace }> {
@@ -76,17 +82,28 @@ async function open(page: Page, address: string, slower: number): Promise<{ prob
     const times: number[] = [];
     Reflect.set(window, "busyTimes", times);
     new PerformanceObserver((list) => times.push(...list.getEntries().map((entry) => Math.round(entry.duration)))).observe({ type: "longtask", buffered: true });
+    // A slow frame, taken apart: its scripts, and how long the browser arranged and painted after them.
+    type Script = { duration: number; forcedStyleAndLayoutDuration: number; invoker: string };
+    type Frame = PerformanceEntry & { blockingDuration: number; styleAndLayoutStart: number; scripts: Script[] };
+    const frames: { blocked: number; with: string[] }[] = [];
+    Reflect.set(window, "busyFrames", frames);
+    const parts = ({ startTime, duration, styleAndLayoutStart, scripts }: Frame) => [
+      ...(styleAndLayoutStart ? [`${Math.round(startTime + duration - styleAndLayoutStart)} layout and paint`] : []),
+      ...[...scripts].sort((a, b) => b.duration - a.duration).slice(0, 3).map((one) => `${Math.round(one.duration)} ${one.invoker} (${Math.round(one.forcedStyleAndLayoutDuration)} layout)`),
+    ];
+    new PerformanceObserver((list) => frames.push(...(list.getEntries() as Frame[]).map((frame) => ({ blocked: frame.blockingDuration, with: parts(frame) })))).observe({ type: "long-animation-frame", buffered: true });
   });
   if (slower > 1) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: slower });
   await page.goto(address);
   await settle(page, 900 * slower);
-  return { problems, pace: { opening: { times: 1, longest: await busy(page) } } };
+  return { problems, pace: { opening: { times: 1, ...(await busy(page)) } } };
 }
 
 async function walk(page: Page, kinds: Kinds, order: readonly string[], problems: readonly string[], pace: Pace): Promise<void> {
   for (const [step, kind] of order.entries()) {
     await kinds[kind]();
-    pace[kind] = { times: (pace[kind]?.times ?? 0) + 1, longest: Math.max(pace[kind]?.longest ?? 0, await busy(page)) };
+    const [before, now] = [pace[kind], await busy(page)];
+    pace[kind] = { times: (before?.times ?? 0) + 1, ...(before && before.longest >= now.longest ? { longest: before.longest, with: before.with } : now) };
     expect(problems, `step ${step}, ${kind}`).toEqual([]);
   }
 }

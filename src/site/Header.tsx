@@ -21,7 +21,7 @@ export function Header() {
     <header className="top">
       <a href="/" className="top-name" translate="no" aria-current={here === "/" ? "page" : undefined}>
         <img src="/kit/icons/fontlab.svg" alt="" width={34} height={34} />
-        {product.name}
+        <span>{product.name}</span>
       </a>
       <nav className="top-pages" aria-label="Pages">
         {links}
