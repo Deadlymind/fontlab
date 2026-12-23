@@ -1,6 +1,6 @@
 // From pictures to outlines.
 import { edges, withoutDust } from "./edge";
-import { fitLoop } from "./fit";
+import { fitLoops } from "./fit";
 import type { Contour } from "./vector";
 
 /** Darkness of every pixel, 0 (paper) to 1 (ink), top row first. */
@@ -56,18 +56,17 @@ function extreme(from: Float32Array, to: Float32Array, start: number, step: numb
   }
 }
 
-/** The bare paper under the writing, from the brightness of a picture: lines up to twice `reach` wide vanish, but the edge of a shadow stays where it is. */
-export function paperUnder({ width, height, data }: Grey, reach: number): Float32Array {
-  let from = data;
-  for (const sign of [1, -1]) {
-    const across = new Float32Array(from.length);
-    const both = new Float32Array(from.length);
-    for (let row = 0; row < height; row += 1) extreme(from, across, row * width, 1, width, reach, sign);
-    for (let col = 0; col < width; col += 1) extreme(across, both, col, width, height, reach, sign);
-    from = both;
-  }
-  return from;
+/** The largest (1) or smallest (-1) value within `reach` of every pixel, sideways and up and down. */
+export function outermost({ width, height, data }: Grey, reach: number, sign: 1 | -1): Float32Array {
+  const across = new Float32Array(data.length);
+  const both = new Float32Array(data.length);
+  for (let row = 0; row < height; row += 1) extreme(data, across, row * width, 1, width, reach, sign);
+  for (let col = 0; col < width; col += 1) extreme(across, both, col, width, height, reach, sign);
+  return both;
 }
+
+/** The bare paper under the writing, from the brightness of a picture: lines up to twice `reach` wide vanish, but the edge of a shadow stays where it is. */
+export const paperUnder = (light: Grey, reach: number): Float32Array => outermost({ ...light, data: outermost(light, reach, 1) }, reach, -1);
 
 /** Evens out shadows and pale ink: afterwards 0 is the paper right there, and 1 the darkest ink of the picture. */
 export function evened({ width, height, data }: Grey): Grey {
@@ -120,7 +119,5 @@ export function traceInk({ width, height, data }: Grey, level: number, { left, t
   const nodes = new Float32Array(cols * rows).fill(level);
   for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) nodes[(rows - 2 - y) * cols + x + 1] = level - data[y * width + x];
   const grid = { left: left - size / 2, bottom: top - (height + 0.5) * size, cols, rows, data: nodes };
-  return withoutDust(edges(grid, size), dust, dust * 0.5)
-    .map((loop) => fitLoop(loop, Math.max(2, size * 0.55)))
-    .filter((contour) => contour.length > 2);
+  return fitLoops(withoutDust(edges(grid, size), dust, dust * 0.5), Math.max(2, size * 0.55));
 }

@@ -5,7 +5,7 @@ import { openType, quickType, sourceOf, trueType } from "../fontfile";
 import type { Letter } from "../letter";
 import { starter } from "../starter";
 import { flatten } from "../vector";
-import { fontFile, plainName, postScriptName, styles, webFont } from "./font";
+import { plainName, postScriptName, styles, webFont } from "./font";
 
 let face: Face;
 let otf: Font;
@@ -130,7 +130,10 @@ it("names the font for people and for old programs", () => {
   const windows = names(otf).windows ?? names(otf);
   expect(JSON.stringify(windows)).toContain("Zoë’s Hand");
   expect(JSON.stringify(windows)).toContain("ZoesHand-Regular");
-  expect(postScriptName("私の手", "Regular")).toBe("MyHand-Regular");
+  // A name in another script cannot be written there. It gets a mark of its own, or two such fonts would count as one.
+  expect(postScriptName("私の手", "Regular")).toMatch(/^MyHand[a-z0-9]{4,7}-Regular$/);
+  expect(postScriptName("私の手", "Regular")).toBe(postScriptName("私の手", "Regular"));
+  expect(postScriptName("手書き", "Regular")).not.toBe(postScriptName("私の手", "Regular"));
   expect(plainName("Straße & Łódź")).toBe("Strasse Lodz");
   expect(JSON.stringify(names(ttf))).toContain("Bold");
 });
@@ -138,7 +141,7 @@ it("names the font for people and for old programs", () => {
 it("gets all checksums right", () => {
   expect(sums(openType(face, "One"))).toBe(true);
   expect(sums(trueType(face, "One"))).toBe(true);
-  expect(sums(fontFile(sourceOf(face, "One", undefined, { tint: [255, 255, 255, 90] })))).toBe(true);
+  expect(sums(openType(face, "One", undefined, { tint: [255, 255, 255, 90] }))).toBe(true);
 });
 
 it("packs a smaller file for the web with the same tables inside", async () => {

@@ -2,13 +2,13 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "@/i18n";
-import { asideOf, readKey, removeKeys, toast, writeKeys } from "@/kit";
+import { asideOf, earlyOf, readKey, removeKeys, toast, writeKeys } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { before, draft, fromHome } from "./handover";
 import { remember } from "./returning";
 
-/** The font in the editor, the one of a second tab, the one before, and letters on their way from the front page. */
-const names = [draft.name, asideOf(draft.name), before, fromHome];
+/** The font in the editor, the one of a second tab, strokes from before it was back, the fonts before it, and letters on their way from the front page. */
+const names = [draft.name, asideOf(draft.name), earlyOf(draft.name), before, fromHome];
 
 /** Deletes everything that the editor keeps, with a way back until the page is left. */
 export function ClearWork() {

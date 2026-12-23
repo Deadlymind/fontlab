@@ -1,19 +1,19 @@
 import { beforeAll, expect, it } from "vitest";
 import { characters } from "../characters";
 import { finish } from "../face";
-import { type Letter, outlineOf } from "../letter";
+import { type Letter, outlineOf, reink } from "../letter";
 import type { Page, Painter } from "../paint";
 import { starter } from "../starter";
 import { findSheet, lightOf } from "./find";
 import { cellsOf, decode, encode, frame, sheetPage, writeInto } from "./layout";
 import { planeFrom, reverse, through } from "./plane";
 import { type Camera, photographed, rasterised } from "./pretend";
-import { letterIn, readCells } from "./read";
+import { letterIn, readCells, readPhoto, usualLevel } from "./read";
 
 const house = starter();
 const all = new Set(characters);
 
-function filled(chosen: ReadonlySet<string>, letters: Readonly<Record<string, Letter>>, size: "a4" | "letter" = "a4"): Page {
+function filled(chosen: ReadonlySet<string>, letters: Readonly<Record<string, Letter>>, size: "a4" | "letter" = "a4", colour = "#23306E"): Page {
   const page = sheetPage(chosen, size, { title: "", how: [], foot: "" });
   return {
     ...page,
@@ -21,7 +21,7 @@ function filled(chosen: ReadonlySet<string>, letters: Readonly<Record<string, Le
       page.paint(painter);
       for (const cell of cellsOf(chosen)) {
         const outline = letters[cell.character] && outlineOf(letters[cell.character]);
-        if (outline) writeInto(painter, cell, outline, size, "#23306E");
+        if (outline) writeInto(painter, cell, outline, size, colour);
       }
     },
   };
@@ -67,10 +67,10 @@ it("keeps the words beside the title apart from it, in every language", () => {
 });
 
 /** The largest difference in size between what was written and what was read. */
-const worst = (read: Record<string, Letter | null>) =>
+const worst = (read: Record<string, Letter | null>, written: Readonly<Record<string, Letter>> = house) =>
   Math.max(...Object.entries(read).map(([character, letter]) => {
     const found = letter && outlineOf(letter)?.box;
-    const real = outlineOf(house[character])?.box;
+    const real = outlineOf(written[character])?.box;
     if (!found || !real) return Number.POSITIVE_INFINITY;
     return Math.max(Math.abs(found.top - real.top), Math.abs(found.bottom - real.bottom), Math.abs(found.right - found.left - real.right + real.left));
   }));
@@ -123,6 +123,30 @@ it("is not confused by a hard shadow or a dark room", () => {
   expect(worst(readAll(look(page, { light: (x, y) => (x + y * 0.4 > 0.75 ? 0.5 : 1) * camera.light(x, y) })))).toBeLessThan(20);
   expect(worst(readAll(look(page, { light: (x, y) => 0.35 * camera.light(x, y) })))).toBeLessThan(24);
 });
+
+it("reads faint pencil, and pens that are nearly as light as the printed lines", () => {
+  const some = new Set("aeghoqsxABGKRSW0258i.=&@%");
+  const thin = Object.fromEntries([...some].map((character) => [character, reink(house[character], { pen: "mono", width: 24 })]));
+  const dark = { light: (x: number, y: number) => 0.35 * camera.light(x, y) };
+  for (const [colour, more, pale] of [["#A8A8A8", {}, true], ["#A8A8A8", dark, true], ["#C83030", {}, true], ["#23306E", dark, false]] as const) {
+    const view = { ...camera, ...more };
+    const sheet = filled(some, thin, "a4", colour);
+    const photo = photographed(sheet, rasterised(sheet, 7), view);
+    const light = lightOf(photo, view.width, view.height);
+    const found = findSheet(light);
+    if (!("plane" in found)) throw new Error(`only ${found.marks} marks`);
+    const read: Record<string, Letter | null> = {};
+    let level = 0;
+    for (const step of readPhoto(photo, light, found)) {
+      if (step.kind === "cell") read[step.cell.character] = step.letter;
+      else if (step.kind === "end") level = step.level;
+    }
+    expect(level < usualLevel, colour).toBe(pale);
+    expect(Object.keys(read)).toHaveLength(25);
+    // The thin lines are hardly two pixels wide in this photo.
+    expect(worst(read, thin), colour).toBeLessThan(48);
+  }
+}, 60_000);
 
 it("knows a sheet with only some characters, and which boxes are empty", () => {
   const some = new Set("abcxyz");

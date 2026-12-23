@@ -3,7 +3,7 @@
 // where the curve runs exactly upright or level.
 // The curves themselves are fitted the way Philip J. Schneider described in
 // "An Algorithm for Automatically Fitting Digitized Curves" (1990).
-import type { Contour, Loop } from "./vector";
+import { type Contour, type Loop, perimeter } from "./vector";
 
 type Spot = { at: number; corner: boolean; tx: number; ty: number };
 
@@ -16,7 +16,7 @@ function evenly(loop: Loop): number[] {
   const count = loop.length / 2;
   let length = 0;
   for (let at = 0, before = count - 1; at < count; before = at, at += 1) length += Math.hypot(loop[at * 2] - loop[before * 2], loop[at * 2 + 1] - loop[before * 2 + 1]);
-  const wanted = Math.max(12, Math.round(length / pace));
+  const wanted = Math.max(24, Math.round(length / pace));
   const size = length / wanted;
   const out: number[] = [];
   let travelled = 0;
@@ -76,8 +76,8 @@ function findSpots(points: number[]): Spot[] {
         const here = value(at) * sign;
         let first = at;
         let last = at;
-        while (at - first < count / 3 && here - value(first - 1) * sign < 0.3) first -= 1;
-        while (last - at < count / 3 && here - value(last + 1) * sign < 0.3) last += 1;
+        while (at - first < count && here - value(first - 1) * sign < 0.3) first -= 1;
+        while (last - at < count && here - value(last + 1) * sign < 0.3) last += 1;
         const places = (last - first) * pace > 60 ? [first, last] : [Math.round((first + last) / 2)];
         for (const place of places) {
           const way = Math.sign(axis ? x(place + 2) - x(place - 2) : y(place + 2) - y(place - 2)) || 1;
@@ -154,7 +154,7 @@ function fitRun(points: readonly number[], start: readonly [number, number], end
   let split = count >> 1;
   let worst = Number.POSITIVE_INFINITY;
   for (let round = 0; round < 7; round += 1) {
-    const curve = solve(points, along, start, end, chord);
+    const curve = solve(points, along, start, end, chord, total);
     worst = 0;
     for (let at = 1; at < count - 1; at += 1) {
       const [px, py] = place(curve, along[at]);
@@ -182,8 +182,8 @@ function fitRun(points: readonly number[], start: readonly [number, number], end
   fitRun(points.slice(split * 2), [-middle[0], -middle[1]], end, tolerance, out, depth + 1);
 }
 
-/** Least squares for the lengths of the two handles. */
-function solve(points: readonly number[], along: readonly number[], start: readonly [number, number], end: readonly [number, number], chord: number): number[] {
+/** Least squares for the lengths of the two handles. Longer than the way itself (`total`) they would tie a knot into the curve. */
+function solve(points: readonly number[], along: readonly number[], start: readonly [number, number], end: readonly [number, number], chord: number, total: number): number[] {
   const count = points.length / 2;
   const x0 = points[0];
   const y0 = points[1];
@@ -217,7 +217,7 @@ function solve(points: readonly number[], along: readonly number[], start: reado
   let first = determinant ? (r0 * c11 - r1 * c01) / determinant : 0;
   let second = determinant ? (c00 * r1 - c01 * r0) / determinant : 0;
   const least = chord * 0.02;
-  if (!(first > least) || !(second > least) || first > chord * 3 || second > chord * 3) {
+  if (!(first > least) || !(second > least) || first + second > total) {
     first = chord / 3;
     second = chord / 3;
   }
@@ -247,8 +247,9 @@ function nearer(curve: readonly number[], x: number, y: number, t: number): numb
   return Math.min(1, Math.max(0, t - ((px - x) * dx + (py - y) * dy) / slope));
 }
 
-/** Curves that stay within `tolerance` units of the polygon. Coordinates are whole units, as in a font file. */
-export function fitLoop(loop: Loop, tolerance = 2): Contour {
+/** Curves that stay within `most` units of the polygon, and closer around a small dot. Coordinates are whole units, as in a font file. */
+export function fitLoop(loop: Loop, most = 2): Contour {
+  const tolerance = Math.min(most, Math.max(0.5, perimeter(loop) / 60));
   const points = evenly(loop);
   const count = points.length / 2;
   const spots = findSpots(points);
@@ -273,6 +274,9 @@ export function fitLoop(loop: Loop, tolerance = 2): Contour {
   });
   return tidy(entries);
 }
+
+/** The curves for several polygons. Two points with a line between them cover nothing. With a curve they do: a half moon, such as the white in a flat loop. */
+export const fitLoops = (loops: readonly Loop[], most?: number): Contour[] => loops.map((loop) => fitLoop(loop, most)).filter((contour) => contour.length > 2 || contour.some((entry) => entry.length === 6));
 
 /** Whole numbers, no points on top of each other, and no point in the middle of a straight line. */
 function tidy(entries: readonly number[][]): Contour {

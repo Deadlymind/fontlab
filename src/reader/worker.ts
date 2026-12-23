@@ -1,14 +1,12 @@
 // Reads a photographed sheet away from the page, so that the page never waits.
-import type { Letter } from "@/engine/letter";
 import { findSheet, lightOf } from "@/engine/sheet/find";
-import { letterIn, type ReadCell, readCells } from "@/engine/sheet/read";
+import { readPhoto, type Step } from "@/engine/sheet/read";
 import { pixelsOf } from "./pixels";
 
 export type Told =
   /** The sheet was found. The corners are its marks in the photo, 0 to 1 in both directions. */
   | { kind: "sheet"; corners: [number, number][]; characters: string[] }
-  | { kind: "cell"; cell: ReadCell; letter: Letter | null; done: number; all: number }
-  | { kind: "end" }
+  | Step
   /** No sheet, but this many of its four marks. */
   | { kind: "miss"; marks: number }
   /** Not a picture that this browser can open. */
@@ -27,9 +25,5 @@ self.addEventListener("message", async ({ data: photo }: MessageEvent<Blob>) => 
   const sheet = findSheet(light);
   if (!("plane" in sheet)) return tell({ kind: "miss", marks: sheet.marks });
   tell({ kind: "sheet", corners: sheet.corners.map(([x, y]) => [x / width, y / height]), characters: [...sheet.characters] });
-  for (const { done, all, cells } of readCells(light, sheet)) {
-    const cell = cells[done - 1];
-    tell({ kind: "cell", cell, letter: letterIn(cell), done, all });
-  }
-  tell({ kind: "end" });
+  for (const step of readPhoto(pixels.data, light, sheet)) tell(step);
 });

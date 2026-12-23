@@ -1,5 +1,5 @@
 // The outlines of a TrueType font: quadratic curves, ink on the right.
-import { type Contour, mapContour, reversed } from "../vector";
+import { type Box, boxOfLoops, type Contour, mapContour, nothing, reversed } from "../vector";
 import { Bytes } from "./bytes";
 import type { FontGlyph } from "./font";
 
@@ -45,13 +45,14 @@ function pointsOf(contour: Contour): Point[] {
   return out;
 }
 
-function glyphData(glyph: FontGlyph): { bytes: Uint8Array; points: number; contours: number } {
+type Written = { bytes: Uint8Array; points: number; contours: number; box: Box | null };
+function glyphData(glyph: FontGlyph): Written {
   const loops = glyph.pieces.flatMap(({ outline, dx, dy }) => outline.contours.map((contour) => pointsOf(reversed(mapContour(contour, (x, y) => [x + dx, y + dy]))))).filter((loop) => loop.length > 2);
-  if (!loops.length) return { bytes: new Uint8Array(0), points: 0, contours: 0 };
+  if (!loops.length) return { bytes: new Uint8Array(0), points: 0, contours: 0, box: null };
   const points = loops.flat();
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  const out = new Bytes().u16(loops.length, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+  // As the format asks, around all points, also those beside a curve.
+  const box = boxOfLoops([points.flatMap(([x, y]) => [x, y])]) ?? nothing;
+  const out = new Bytes().u16(loops.length, box.left, box.bottom, box.right, box.top);
   let last = -1;
   for (const loop of loops) {
     last += loop.length;
@@ -77,20 +78,22 @@ function glyphData(glyph: FontGlyph): { bytes: Uint8Array; points: number; conto
     x = toX;
     y = toY;
   }
-  return { bytes: out.add(flags.done()).add(across.done()).add(up.done()).pad().done(), points: points.length, contours: loops.length };
+  return { bytes: out.add(flags.done()).add(across.done()).add(up.done()).pad().done(), points: points.length, contours: loops.length, box };
 }
 
-export function glyfTables(glyphs: readonly FontGlyph[]): { glyf: Uint8Array; loca: Uint8Array; maxPoints: number; maxContours: number } {
+export function glyfTables(glyphs: readonly FontGlyph[]): { glyf: Uint8Array; loca: Uint8Array; maxPoints: number; maxContours: number; boxes: (Box | null)[] } {
   const glyf = new Bytes();
   const loca = new Bytes().u32(0);
   let maxPoints = 0;
   let maxContours = 0;
+  const boxes: (Box | null)[] = [];
   for (const glyph of glyphs) {
-    const { bytes, points, contours } = glyphData(glyph);
+    const { bytes, points, contours, box } = glyphData(glyph);
+    boxes.push(box);
     glyf.add(bytes);
     loca.u32(glyf.length);
     maxPoints = Math.max(maxPoints, points);
     maxContours = Math.max(maxContours, contours);
   }
-  return { glyf: glyf.length ? glyf.done() : new Uint8Array(4), loca: loca.done(), maxPoints, maxContours };
+  return { glyf: glyf.length ? glyf.done() : new Uint8Array(4), loca: loca.done(), maxPoints, maxContours, boxes };
 }

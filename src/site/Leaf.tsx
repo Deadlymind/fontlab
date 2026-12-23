@@ -15,9 +15,9 @@ export function Leaf({ title, lead, figure, children }: { title: string; lead?: 
   );
 }
 
-export function Row({ title, children }: { title: string; children: ReactNode }) {
+export function Row({ title, id, children }: { title: string; /** For links to this part of the page. */ id?: string; children: ReactNode }) {
   return (
-    <section className="leaf-row">
+    <section className="leaf-row" id={id}>
       <h2 className="hand">{title}</h2>
       <div>{children}</div>
     </section>

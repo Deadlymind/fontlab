@@ -3,24 +3,24 @@ import { outlineOf } from "@/engine/letter";
 import type { Grey } from "@/engine/trace";
 import { inkIn, isTurned, letterFrom, levelFor } from "./single";
 
-/** A ring on a sheet with a shadow from the left. */
-function photo(turned: boolean): Grey {
+/** A ring on a sheet with a shadow from the left. `room` is the light of the room, and `table` how much of a dark table shows on the left. */
+function photo(turned: boolean, room = 1, table = 0): Grey {
   const [width, height] = [160, 200];
   const data = new Float32Array(width * height);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const away = Math.hypot((x - 80) * 1.2, y - 100);
       const paper = 0.92 - 0.5 * (1 - x / width);
-      const light = away > 50 && away < 72 ? paper * 0.3 : paper;
-      data[y * width + x] = turned ? light : 1 - light;
+      const light = x < table ? 0.1 : away > 50 && away < 72 ? paper * 0.3 : paper;
+      data[y * width + x] = turned ? light : 1 - light * room;
     }
   }
   return { width, height, data };
 }
 
-it("traces a ring in uneven light, light on dark or dark on light", () => {
-  for (const turned of [false, true]) {
-    const dark = photo(turned);
+it("traces a ring in uneven light, light on dark or dark on light, in a dark room and beside a table", () => {
+  for (const [turned, room, table] of [[false, 1, 0], [true, 1, 0], [false, 0.35, 0], [false, 0.2, 0], [false, 1, 14], [false, 0.35, 14]] as const) {
+    const dark = photo(turned, room, table);
     expect(isTurned(dark), String(turned)).toBe(turned);
     const ink = inkIn(dark, turned);
     const outline = outlineOf(letterFrom(ink, levelFor(ink) / 100, "o") ?? []);

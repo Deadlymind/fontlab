@@ -100,7 +100,8 @@
   font-size: clamp(2.25rem, 4vw, 3.4rem);
 }
 .modal-head .icon {
-  margin: -6px -8px 0 0;
+  margin-block-start: -6px;
+  margin-inline-end: -8px;
 }
 .trace {
   width: min(860px, calc(100vw - 32px));

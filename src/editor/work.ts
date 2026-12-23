@@ -1,5 +1,5 @@
 // What the editor changes, as plain functions on plain values.
-import { characters } from "@/engine/characters";
+import { characters, drawingOrder } from "@/engine/characters";
 import { sourcesOf } from "@/engine/derive";
 import { type Spacing, usualSpacing } from "@/engine/face";
 import { guides, isStroke, type Letter, outlineOf, reink } from "@/engine/letter";
@@ -10,7 +10,26 @@ import { starter } from "@/engine/starter";
 /** Everything that can be undone. Which letter is on the board is not part of it. */
 export type Work = Omit<Project, "current">;
 
+/**
+ * What to draw after `current`, in the order in which letters are quickest to draw: first what the text still needs,
+ * then the rest of the sheet. Null when everything is there.
+ */
+export function nextAfter(current: string, letters: Work["letters"], needed: readonly string[]): string | null {
+  const open = (character: string) => character !== current && !isDrawn(letters[character]);
+  const from = drawingOrder.indexOf(current);
+  const round = [...drawingOrder.slice(from + 1), ...drawingOrder.slice(0, from + 1)].filter(open);
+  return round.find((character) => needed.includes(character)) ?? needed.find((character) => !drawingOrder.includes(character) && open(character)) ?? round[0] ?? null;
+}
+
+/** Fonts that made room for another one, the newest first. The one that is open is not among them. */
+export function shelved<Kept extends { readonly work: Work }>(shelf: readonly Kept[], old: Kept): Kept[] {
+  return [old, ...shelf.filter(({ work }) => work !== old.work)].slice(0, mostShelved);
+}
+const mostShelved = 5;
+
 export const isDrawn = (letter: Letter | undefined): letter is Letter => letter !== undefined && letter.some((part) => !isStroke(part) || !part.erase);
+/** A letter that an eraser has taken away completely is not a letter any more. */
+export const orNothing = (letter: Letter): Letter => (letter.length && !outlineOf(letter) ? [] : letter);
 export const drawnCount = (work: Work): number => Object.values(work.letters).filter(isDrawn).length;
 
 /** The 87 characters of the sheet, then the ones that somebody added. */

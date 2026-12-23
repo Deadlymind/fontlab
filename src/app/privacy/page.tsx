@@ -1,3 +1,4 @@
+import { DesignNote } from "@/design/DesignSwitch";
 import { ClearWork } from "@/site/ClearWork";
 import { Leaf, Row } from "@/site/Leaf";
 import { pageMetadata } from "@/site/product";
@@ -11,7 +12,8 @@ export default function Page() {
         <p>Letters are drawn, photos are read and fonts are made in this tab, by your own device. FontLab has no server that could receive them.</p>
       </Row>
       <Row title="What this browser remembers">
-        <p>So that a closed tab costs you nothing, the font you are working on is kept in this browser’s storage, along with your language and your choice of light or dark. The pages are kept too, so that they open without a connection.</p>
+        <p>So that a closed tab costs you nothing, this browser keeps the font you are working on, and the last five that were open before it. It also remembers your language and your choice of light or dark. The pages are kept too, so that they open without a connection.</p>
+        <DesignNote />
         <ClearWork />
       </Row>
       <Row title="Files you download">

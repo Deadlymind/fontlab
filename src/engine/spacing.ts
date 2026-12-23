@@ -18,6 +18,8 @@ export type Profile = { width: number; left: Float32Array; right: Float32Array; 
 
 const profiles = new WeakMap<Outline, Profile>();
 export function profileOf(outline: Outline): Profile {
+  // Moved sideways, a letter still looks the same from both sides.
+  if (outline.from && !outline.from.dy) return profileOf(outline.from.outline);
   const kept = profiles.get(outline);
   if (kept) return kept;
   const least = new Float32Array(rowCount).fill(Number.POSITIVE_INFINITY);

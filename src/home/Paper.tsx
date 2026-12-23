@@ -4,7 +4,7 @@ import { FileDown, ScanText } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { casting, usualSpacing } from "@/engine/face";
 import { characters } from "@/engine/characters";
-import { quickType } from "@/engine/fontfile";
+import { quickTyping } from "@/engine/fontfile";
 import { board, guides, type Letter, outlineOf } from "@/engine/letter";
 import { inSlices } from "@/engine/slices";
 import { pathData } from "@/engine/vector";
@@ -83,7 +83,7 @@ export function Paper() {
       });
       const seconds = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format((performance.now() - began) / 1000);
       const face = await inSlices(casting(found, usualSpacing), { signal: stop.signal, budget: 10 });
-      await install(families.paper, quickType(face, families.paper), stop.signal);
+      await install(families.paper, await inSlices(quickTyping(face, families.paper), { signal: stop.signal, budget: 10 }), stop.signal);
       setState({ kind: "read", seconds });
     } catch {
       if (!stop.signal.aborted) setState({ kind: "failed" });

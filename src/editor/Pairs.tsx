@@ -1,6 +1,6 @@
 "use client";
 // The sample text with the white between its letters. Every white can be dragged.
-import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Face, type Glyph, kernBetween, pairOf, type Placed, setLine, together } from "@/engine/face";
 import { limits } from "@/engine/project";
 import { wrapped } from "@/engine/proof";
@@ -14,6 +14,8 @@ import { isDrawn, spacedText, withPair } from "./work";
 /** A line of text reaches this far above its red line, and the next one follows after this much, in font units. */
 const above = 800;
 const tall = 1080;
+/** So many lines above and below the ones in sight are there too, for the Tab key and for a quick thumb. */
+const spare = 2;
 
 const within = (value: number) => Math.min(limits.kern[1], Math.max(limits.kern[0], Math.round(value)));
 export const signed = (value: number) => (value > 0 ? `+${value}` : String(value).replace("-", "\u2212"));
@@ -24,6 +26,10 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; pair: string; x: number; from: number } | null>(null);
   const [room, setRoom] = useState(900);
+  // Only the lines in sight are on the page: a long text has thousands of letters.
+  const [[from, to], setSight] = useState<readonly [number, number]>([0, 6]);
+  /** The white that somebody holds or has reached with the keyboard. It stays, wherever the page is scrolled to. */
+  const [held, hold] = useState<number | null>(null);
   useEffect(() => {
     const element = box.current;
     if (!element) return;
@@ -31,10 +37,46 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
     watcher.observe(element);
     return () => watcher.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    const element = box.current;
+    const frame = element?.parentElement;
+    if (!element || !frame) return;
+    const line = (tall / 1000) * size;
+    const look = () => {
+      const { top } = element.getBoundingClientRect();
+      const band = frame.getBoundingClientRect();
+      const first = Math.max(0, Math.floor((Math.max(0, band.top) - top) / line) - spare);
+      const last = Math.max(first, Math.ceil((Math.min(window.innerHeight, band.bottom) - top) / line) + spare);
+      setSight((now) => (now[0] === first && now[1] === last ? now : [first, last]));
+    };
+    look();
+    const watcher = new ResizeObserver(look);
+    watcher.observe(element);
+    watcher.observe(frame);
+    // The band scrolls, and on a phone the page does too.
+    window.addEventListener("scroll", look, { capture: true, passive: true });
+    return () => {
+      watcher.disconnect();
+      window.removeEventListener("scroll", look, { capture: true });
+    };
+  }, [size]);
 
   // Every letter has a number that does not depend on where the lines break. So the white that somebody
   // holds or has reached with the keyboard stays the same element when its word moves to the next line.
-  const { letters, pairs, wide, high } = useMemo(() => {
+  const { standing, wide, high } = useMemo(() => {
+    const lines = wrapped(face, spacedText(work.text, face.glyphs, Object.keys(work.letters).filter((character) => isDrawn(work.letters[character]))), size, room)
+      .filter(Boolean)
+      .map((line) => setLine(face, line));
+    return {
+      standing: lines
+        .flatMap(({ glyphs }, row) => glyphs.map((placed, at) => ({ placed, after: glyphs.at(at + 1), row })))
+        .filter(({ placed }) => placed.glyph.character !== " ")
+        .map((one, number) => ({ ...one, number })),
+      wide: Math.max(1, ...lines.map(({ width }) => width)),
+      high: Math.max(1, lines.length) * tall,
+    };
+  }, [face, work.text, work.letters, size, room]);
+  const { letters, pairs } = useMemo(() => {
     const paths = new Map<Glyph, string>();
     const pathOf = (glyph: Glyph) => {
       const path = paths.get(glyph) ?? pathData(together(glyph.pieces).contours);
@@ -49,22 +91,17 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
       whites.set(name, path);
       return path;
     };
-    const lines = wrapped(face, spacedText(work.text, face.glyphs, Object.keys(work.letters).filter((character) => isDrawn(work.letters[character]))), size, room)
-      .filter(Boolean)
-      .map((line) => setLine(face, line));
-    const standing = lines.flatMap(({ glyphs }, row) => glyphs.map((placed, at) => ({ placed, after: glyphs.at(at + 1), y: row * tall }))).filter(({ placed }) => placed.glyph.character !== " ");
+    const seen = standing.filter(({ row, number }) => (row >= from && row <= to) || number === held);
     return {
-      letters: standing.map(({ placed, y }, number) => ({ number, x: placed.x, y, path: pathOf(placed.glyph) })),
-      pairs: standing.flatMap(({ placed, after, y }, number) => {
+      letters: seen.map(({ placed, row, number }) => ({ number, x: placed.x, y: row * tall, path: pathOf(placed.glyph) })),
+      pairs: seen.flatMap(({ placed, after, row, number }) => {
         const pair = after ? pairOf(face, placed.glyph.character, after.glyph.character) : null;
         if (!after || !pair) return [];
-        const from = placed.x + placed.glyph.advance / 2;
-        return [{ number, pair, shown: placed.glyph.character + after.glyph.character, kern: after.kern, white: whiteOf(placed, after), x: placed.x, y, from, to: after.x + after.glyph.advance / 2 }];
+        const start = placed.x + placed.glyph.advance / 2;
+        return [{ number, pair, shown: placed.glyph.character + after.glyph.character, kern: after.kern, white: whiteOf(placed, after), x: placed.x, y: row * tall, start, end: after.x + after.glyph.advance / 2 }];
       }),
-      wide: Math.max(1, ...lines.map(({ width }) => width)),
-      high: Math.max(1, lines.length) * tall,
     };
-  }, [face, work.text, work.letters, work.spacing.space, size, room]);
+  }, [face, standing, work.spacing.space, from, to, held]);
 
   const set = (pair: string, value: number) => change((now) => withPair(now, pair, within(value)), `pair ${pair}`);
   const kernNow = (pair: string) => {
@@ -80,8 +117,9 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
     event.preventDefault();
     onPick(pair);
   };
-  const down = (event: PointerEvent<SVGRectElement>, pair: string) => {
+  const down = (event: PointerEvent<SVGRectElement>, pair: string, number: number) => {
     if (event.button !== 0) return;
+    hold(number);
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { pointer: event.pointerId, pair, x: event.clientX, from: kernNow(pair) };
     onPick(pair);
@@ -106,13 +144,13 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
         {letters.map(({ number, path, x, y }) => (
           <path key={number} className="pairs-ink" d={path} transform={`translate(${x} ${y})`} />
         ))}
-        {pairs.map(({ number, pair, shown, kern, from, to, y }) => (
+        {pairs.map(({ number, pair, shown, kern, start, end, y }) => (
           <rect
             key={number}
             className="pairs-hold"
-            x={from}
+            x={start}
             y={y - above}
-            width={Math.max(1, to - from)}
+            width={Math.max(1, end - start)}
             height={tall}
             role="slider"
             tabIndex={0}
@@ -120,9 +158,12 @@ export function Pairs({ face, size, picked, onPick }: { face: Face; size: number
             aria-valuemin={limits.kern[0]}
             aria-valuemax={limits.kern[1]}
             aria-valuenow={kern}
-            onFocus={() => onPick(pair)}
+            onFocus={() => {
+              hold(number);
+              onPick(pair);
+            }}
             onKeyDown={(event) => press(event, pair)}
-            onPointerDown={(event) => down(event, pair)}
+            onPointerDown={(event) => down(event, pair, number)}
             onPointerMove={move}
             onPointerUp={up}
             onPointerCancel={up}

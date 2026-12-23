@@ -163,13 +163,28 @@
   gap: 16px 32px;
   padding: clamp(12px, 2svh, 20px) var(--side) 0;
 }
+/* Two texts and two rows of buttons share one place. The word keeps its size while they change. */
+.missing-lead,
 .missing-tools {
+  display: grid;
+}
+.missing-lead > *,
+.missing-tools > div {
+  grid-area: 1 / 1;
+}
+.missing [data-away="true"] {
+  visibility: hidden;
+}
+.missing-tools {
+  align-items: center;
+  min-height: 46px;
+  margin-inline-start: -12px;
+}
+.missing-tools > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  min-height: 46px;
-  margin-inline-start: -12px;
 }
 .missing-tools p {
   padding-inline: 12px;
@@ -235,9 +250,13 @@
   .missing-tools {
     padding: 8px var(--edge) 0;
   }
-  .missing .lead {
+  .missing-lead {
     order: 1;
     padding: 12px var(--edge) 0;
+  }
+  /* Here the word has its size from the screen alone, and the buttons below it are worth more than calm. */
+  .missing [data-away="true"] {
+    display: none;
   }
   .missing-go {
     order: 2;
@@ -317,7 +336,7 @@
 }
 .poster-star {
   position: absolute;
-  right: -3vw;
+  inset-inline-end: -3vw;
   bottom: -6%;
   height: 112%;
   max-width: none;
@@ -346,7 +365,7 @@
   }
   /* On a narrow poster it stands above the title instead of behind it. */
   .poster-star {
-    right: -5vw;
+    inset-inline-end: -5vw;
     bottom: auto;
     top: 0;
     height: 46%;

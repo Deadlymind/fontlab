@@ -38,6 +38,14 @@ const editor = async (page: Page, path = "/editor/") => {
   await expect(page.locator(".studio")).toHaveAttribute("aria-busy", "false");
 };
 const board = (page: Page) => page.getByRole("application", { name: /^Drawing board for/ });
+/** The letter on the drawing board, as a path. */
+const inkOf = (page: Page) => page.locator(".field .board-ink").first();
+const message = (page: Page, text: string) => page.locator(".k-toast", { hasText: text });
+const boxOf = async (part: Locator) => {
+  const box = await part.boundingBox();
+  if (!box) throw new Error(`${part} is not on screen.`);
+  return box;
+};
 const bytes = async (download: Download) => readFileSync(await download.path());
 /** The characters of a font file, as the browser understands them. */
 const loads = (page: Page, file: Buffer) =>
@@ -70,10 +78,13 @@ test("the front page is set in the letter that a visitor draws", async ({ page }
   await page.goto("/");
   await settle(page, 1800);
   await shoot(page, "home-missing");
+  const word = await boxOf(page.locator(".word"));
   await draw(page, board(page), large);
   await expect(page.locator(".missing-tools [role=status]")).toHaveText(/^\d+ letters on this page are now yours\.$/);
   await page.waitForTimeout(900);
   await shoot(page, "home-drawn");
+  // The texts around the word change. The word stays where it is.
+  expect(await boxOf(page.locator(".word"))).toEqual(word);
   // The headline further down really uses the font that was just made.
   expect(await page.locator(".falls h2").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Own Hand");
   expect(await page.evaluate(() => document.fonts.check("40px 'Own Hand'", "a"))).toBe(true);
@@ -129,6 +140,7 @@ test("every section of the front page shows something real", async ({ page }) =>
 
 test("front page and editor hold at every width", async ({ page }) => {
   for (const [width, height] of [
+    [320, 640],
     [360, 740],
     [768, 1024],
     [1024, 768],
@@ -144,8 +156,12 @@ test("front page and editor hold at every width", async ({ page }) => {
       await settle(page, 700);
       expect(await overflow(page), `${name} at ${width}`).toEqual([]);
       await shoot(page, `${name}-${width}`);
+      // The name of the app stays in one piece beside the tools.
+      expect((await boxOf(page.locator(".top-name"))).height, `name at ${width}`).toBeLessThan(50);
+      // All tools of the drawing board stand in one row.
+      if (name === "editor") expect(new Set(await page.locator(".field-bar .icon").evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)))).size, `tools at ${width}`).toBe(1);
       // The way on is part of the first screen, in every window.
-      if (name === "home") await expect(page.getByRole("link", { name: "Draw the whole alphabet" }).first(), `button at ${width}`).toBeInViewport({ ratio: 1 });
+      if (name === "home" && width > 320) await expect(page.getByRole("link", { name: "Draw the whole alphabet" }).first(), `button at ${width}`).toBeInViewport({ ratio: 1 });
       if (name === "editor" && width >= 1000) {
         // Every setting of the pen is in sight without scrolling.
         await expect(page.locator(".pens .dial").last(), `dials at ${width}`).toBeInViewport({ ratio: 1 });
@@ -219,6 +235,26 @@ test("the letter goes along to the editor", async ({ page }) => {
   await shoot(page, "editor-from-home");
 });
 
+test("a letter from the front page does not replace one that is drawn already", async ({ page }) => {
+  await editor(page, "/editor/#own");
+  await draw(page, board(page), round);
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  const own = await inkOf(page).getAttribute("d");
+  await page.goto("/");
+  await settle(page);
+  await draw(page, board(page), upright);
+  await page.getByRole("link", { name: "Draw the whole alphabet" }).first().click();
+  await page.waitForURL("**/editor/**");
+  const asks = message(page, "“My Hand” already has a letter for a. It stays as it is.");
+  await expect(asks).toBeVisible();
+  await expect(board(page)).toHaveAccessibleName("Drawing board for a");
+  await expect(inkOf(page)).toHaveAttribute("d", own ?? "");
+  await asks.getByRole("button", { name: "Use the new one" }).click();
+  await expect(inkOf(page)).not.toHaveAttribute("d", own ?? "");
+  await message(page, "Added to “My Hand”").getByRole("button", { name: "Undo" }).click();
+  await expect(inkOf(page)).toHaveAttribute("d", own ?? "");
+});
+
 test("the page writes the letter when asked, and clears it again", async ({ page }) => {
   await page.goto("/");
   await settle(page);
@@ -273,10 +309,11 @@ test("draws, undoes, redoes and downloads a font", async ({ page }) => {
   // The strip below the field knows what the sample text still needs.
   const strip = page.locator(".field-foot");
   await expect(strip).toContainText("26 characters of your text are not drawn yet.");
-  await strip.getByRole("button", { name: "Draw M" }).click();
-  await expect(board(page)).toHaveAccessibleName("Drawing board for M");
-  await page.getByRole("button", { name: "Edit a", exact: true }).click();
-  await page.getByRole("button", { name: "Next: b" }).click();
+  // There is one way on, to the first letter in the alphabet that the text needs.
+  await expect(strip.getByRole("button")).toHaveCount(1);
+  await strip.getByRole("button", { name: "Next: b" }).click();
+  await expect(board(page)).toHaveAccessibleName("Drawing board for b");
+  await expect(strip.getByRole("button", { name: "Next: c" })).toBeVisible();
   await draw(page, board(page), upright);
   await page.getByRole("textbox", { name: "Preview text" }).fill("abba bab");
   await page.getByRole("textbox", { name: "Font family" }).fill("Zoë’s Hand");
@@ -300,8 +337,10 @@ test("asks for the letter behind an accented one, and gives a font without a nam
   await expect(text).toHaveValue("Äa aé");
   const strip = page.locator(".field-foot");
   await expect(strip).toContainText("2 characters of your text are not drawn yet.");
-  await strip.getByRole("button", { name: "Draw A" }).click();
-  await expect(board(page)).toHaveAccessibleName("Drawing board for A");
+  for (const needed of ["e", "A"]) {
+    await strip.getByRole("button", { name: `Next: ${needed}` }).click();
+    await expect(board(page)).toHaveAccessibleName(`Drawing board for ${needed}`);
+  }
 
   const name = page.getByRole("textbox", { name: "Font family" });
   await name.fill("   ");
@@ -359,6 +398,77 @@ test("two tabs with different letters lose neither", async ({ page, context }) =
   await second.close();
 });
 
+test("keeps the last fonts within reach, also the one that an earlier version has kept", async ({ page }) => {
+  const project = page.getByRole("button", { name: "Project", exact: true });
+  const count = page.locator(".letters-count");
+  const name = page.getByRole("textbox", { name: "Font family" });
+  await editor(page, "/editor/#own");
+  await draw(page, board(page), round);
+  await name.fill("First");
+  await project.click();
+  await page.getByRole("button", { name: "Start blank" }).click();
+  await expect(count).toHaveText("0 of 87");
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  // Until now there was one such font, stored without a list.
+  await page.evaluate(async () => {
+    const answer = <T,>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const db = await answer(indexedDB.open("loadout"));
+    const [only] = await answer(db.transaction("drafts").objectStore("drafts").get("editor-before"));
+    await answer(db.transaction("drafts", "readwrite").objectStore("drafts").put(only, "editor-before"));
+    db.close();
+  });
+  await editor(page);
+  await draw(page, board(page), upright);
+  await name.fill("Second");
+  await project.click();
+  await page.getByRole("button", { name: "Load sample" }).click();
+  await expect(count).toHaveText("87 of 87");
+  await project.click();
+  await settle(page, 200);
+  await shoot(page, "editor-project-menu");
+  await expect(page.getByRole("button", { name: /^Go back to “(First|Second)”/ })).toHaveCount(2);
+  await page.getByRole("button", { name: "Go back to “First”" }).click();
+  await expect(name).toHaveValue("First");
+  await expect(count).toHaveText("1 of 87");
+  await project.click();
+  await page.getByRole("button", { name: "Go back to “Second”" }).click();
+  await expect(name).toHaveValue("Second");
+  // Coming and going makes no copies.
+  await project.click();
+  await expect(page.getByRole("button", { name: /^Go back to/ })).toHaveCount(1);
+});
+
+test("a double click makes one file, and the message shows the way to install it", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await editor(page);
+  await settle(page, 900);
+  let files = 0;
+  page.on("download", () => {
+    files += 1;
+  });
+  await page.getByRole("button", { name: "Download font" }).first().dblclick();
+  const saved = message(page, "Saved Shopping List.otf");
+  await expect(saved).toBeVisible();
+  await settle(page, 900);
+  await shoot(page, "editor-saved");
+  expect(files).toBe(1);
+  // It hides neither the letter nor the text.
+  const [toast, sheet, band] = await Promise.all([saved, board(page), page.locator(".line")].map(boxOf));
+  expect(toast.x, "beside the drawing board").toBeGreaterThanOrEqual(sheet.x + sheet.width - 1);
+  expect(toast.y + toast.height, "above the text").toBeLessThanOrEqual(band.y + 1);
+  const [guide] = await Promise.all([context.waitForEvent("page"), saved.getByRole("button", { name: "How to install it" }).click()]);
+  await expect(guide.locator("#install")).toBeInViewport();
+  await expect(guide.getByText("Double-click the font file, then choose Install.")).toBeVisible();
+  await guide.close();
+  // A moment later the same button makes a second file.
+  await page.waitForTimeout(1300);
+  await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download font" }).first().click()]);
+});
+
 test("offers every format, and each file is what it says", async ({ page }) => {
   await editor(page);
   await settle(page, 1200);
@@ -401,24 +511,52 @@ test("reads our sample sheet and takes its letters", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("looks at the sheet a second time when the writing is pale", async ({ page }) => {
+  await editor(page, "/editor/#paper");
+  const dialog = page.getByRole("dialog", { name: "Paper sheet" });
+  // Our sample, as if somebody had written it with a faint pencil.
+  const pencil = await page.evaluate(async () => {
+    const photo = await createImageBitmap(await (await fetch("/samples/filled-sheet.jpg")).blob());
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [photo.width, photo.height];
+    const context = canvas.getContext("2d");
+    if (!context) return "";
+    context.drawImage(photo, 0, 0);
+    const picture = context.getImageData(0, 0, canvas.width, canvas.height);
+    const { data } = picture;
+    // The ink of the sample is dark blue. The title and the pattern above the boxes stay as they are.
+    for (let at = Math.round(canvas.height * 0.24) * canvas.width * 4; at < data.length; at += 4) if (data[at + 2] - data[at] > 14 && data[at] < 170) data.fill(178 + (data[at] - 178) * 0.2, at, at + 3);
+    context.putImageData(picture, 0, 0);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await dialog.locator("input[type=file]").setInputFiles({ name: "pencil.png", mimeType: "image/png", buffer: Buffer.from(pencil, "base64") });
+  await expect(dialog.getByText("The writing is pale. Looking again:", { exact: false })).toBeVisible({ timeout: 40_000 });
+  await expect(dialog.getByText("87 characters were found.", { exact: false })).toBeVisible({ timeout: 40_000 });
+  await expect(dialog.getByText("The writing is pale. A dark felt pen gives cleaner letters.")).toBeVisible();
+  await settle(page, 300);
+  await shoot(page, "paper-pale");
+  await dialog.getByRole("button", { name: "Use 87 characters" }).click();
+  await expect(page.locator(".letters-count")).toHaveText("87 of 87");
+});
+
 test("the button on a message takes back what the message says, and goes with the next stroke", async ({ page }) => {
   await editor(page, "/editor/#own");
   await draw(page, board(page), round);
   const project = page.getByRole("button", { name: "Project", exact: true });
   const count = page.locator(".letters-count");
-  const message = page.locator(".k-toast", { hasText: "Opened the sample alphabet" });
+  const opened = message(page, "Opened the sample alphabet");
   const loadSample = async () => {
     await project.click();
     await page.getByRole("button", { name: "Load sample" }).click();
     await expect(count).toHaveText("87 of 87");
-    await expect(message).toBeVisible();
+    await expect(opened).toBeVisible();
   };
   await loadSample();
-  await message.getByRole("button", { name: "Undo" }).click();
+  await opened.getByRole("button", { name: "Undo" }).click();
   await expect(count).toHaveText("1 of 87");
   await loadSample();
   await draw(page, board(page), upright);
-  await expect(message).toBeHidden();
+  await expect(opened).toBeHidden();
   // The font of before is still one step away.
   await project.click();
   await page.getByRole("button", { name: "Go back to “My Hand”" }).click();
@@ -508,6 +646,35 @@ test("a gap keeps the focus when its line breaks somewhere else", async ({ page 
   await expect.poll(async () => Number(await hold.getAttribute("aria-valuenow"))).toBe(white + 124);
   expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(name);
   await expect(board(page)).toHaveAccessibleName("Drawing board for g");
+});
+
+test("a long text stays quick to space: only the lines in sight are on the page", async ({ page }) => {
+  await editor(page);
+  await page.getByRole("textbox", { name: "Preview text" }).fill("The five boxing wizards jump quickly over a lazy dog. ".repeat(36));
+  await page.getByRole("button", { name: "Spacing" }).first().click();
+  const holds = page.locator(".pairs-hold");
+  await holds.first().waitFor();
+  await settle(page, 500);
+  const letters = page.locator(".pairs-ink");
+  expect(await letters.count()).toBeLessThan(700);
+  // The whole text has its room all the same.
+  const frame = page.locator(".pairs").locator("..");
+  const [seen, whole] = await frame.evaluate((element) => [element.clientHeight, element.scrollHeight]);
+  expect(whole).toBeGreaterThan(seen * 3);
+  // Whoever has reached a gap with the keyboard keeps it while the text scrolls away and back.
+  const reached = holds.nth(3);
+  await reached.focus();
+  const label = await reached.getAttribute("aria-label");
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  await frame.evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
+  await settle(page, 300);
+  await shoot(page, "editor-spacing-long");
+  expect(await focused()).toBe(label);
+  // The last line is there, down to the g of the last dog.
+  await expect(page.getByRole("slider", { name: "Space between o and g" }).last()).toBeInViewport();
+  await page.keyboard.press("Tab");
+  expect(await focused()).toMatch(/^Space between /);
+  expect(await letters.count()).toBeLessThan(700);
 });
 
 test("lets the forms of a letter take turns, on the page and in the file", async ({ page }) => {
@@ -646,6 +813,7 @@ test("works on a phone", async ({ browser }) => {
   await page.locator(".field-live").click();
   await expect(page.getByRole("textbox", { name: "Preview text" })).toBeVisible();
   await expect(board(page)).toBeHidden();
+  await expect(page.locator(".line-missing").getByRole("button", { name: "Draw b" })).toBeVisible();
   await settle(page, 300);
   await shoot(page, "phone-text");
   await page.getByRole("button", { name: "Spacing", exact: true }).click();

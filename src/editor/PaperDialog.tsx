@@ -22,9 +22,9 @@ const pictures = "image/png,image/jpeg,image/webp,image/*";
 
 type Reading =
   | { kind: "ready" }
-  | { kind: "reading"; done: number; all: number }
+  | { kind: "reading"; done: number; all: number; again?: boolean }
   | { kind: "failed"; marks: number | null }
-  | { kind: "read"; letters: readonly ReadLetter[]; sample: boolean };
+  | { kind: "read"; letters: readonly ReadLetter[]; level: number; sample: boolean };
 
 export function PaperDialog({ photo, onClose, onSingle }: { photo: File | null; onClose: () => void; onSingle: (file: File) => void }) {
   useLocale();
@@ -45,12 +45,13 @@ export function PaperDialog({ photo, onClose, onSingle }: { photo: File | null; 
     setShown({ ...seen, sheet: null });
     setState({ kind: "reading", done: 0, all: 0 });
     try {
-      const { letters } = await readSheet(file, {
+      const { letters, level } = await readSheet(file, {
         signal: stop.signal,
         onSheet: (sheet) => setShown({ ...seen, sheet }),
         onLetter: (_letter, done, all) => setState({ kind: "reading", done, all }),
+        onAgain: (done, all) => setState({ kind: "reading", done, all, again: true }),
       });
-      setState({ kind: "read", letters, sample });
+      setState({ kind: "read", letters, level, sample });
     } catch (error) {
       if (!stop.signal.aborted) setState({ kind: "failed", marks: error instanceof NoSheet ? error.marks : null });
     }
@@ -84,6 +85,7 @@ export function PaperDialog({ photo, onClose, onSingle }: { photo: File | null; 
       {state.kind === "read" ? (
         <Review
           letters={state.letters}
+          usual={state.level}
           onBack={() => setState({ kind: "ready" })}
           onUse={(letters) => {
             desk.takeLetters(letters, state.sample ? t("Paper Round") : undefined);
@@ -124,7 +126,13 @@ export function PaperDialog({ photo, onClose, onSingle }: { photo: File | null; 
                 <div role="status">
                   {state.kind === "reading" ? (
                     <>
-                      <p>{state.all ? t("Reading: {done} of {all}", { done: state.done, all: state.all }) : t("Looking for the corner marks")}</p>
+                      <p>
+                        {state.again
+                          ? t("The writing is pale. Looking again: {done} of {all}", { done: state.done, all: state.all })
+                          : state.all
+                            ? t("Reading: {done} of {all}", { done: state.done, all: state.all })
+                            : t("Looking for the corner marks")}
+                      </p>
                       <progress max={state.all || 1} value={state.all ? state.done : undefined} aria-label={t("Progress")} />
                     </>
                   ) : null}
@@ -269,20 +277,20 @@ const Found = memo(function Found({ character, letter, kept, replaces, onToggle 
   );
 });
 
-function* retraced(letters: readonly ReadLetter[], level: number): Generator<number, Record<string, Letter | null>> {
+function* retraced(letters: readonly ReadLetter[], usual: number, level: number): Generator<number, Record<string, Letter | null>> {
   const out: Record<string, Letter | null> = {};
   for (const [at, { cell, letter }] of letters.entries()) {
-    out[cell.character] = level === usualLevel ? letter : letterIn(cell, level);
+    out[cell.character] = level === usual ? letter : letterIn(cell, level);
     yield at;
   }
   return out;
 }
 
-function Review({ letters, onUse, onBack }: { letters: readonly ReadLetter[]; onUse: (letters: Record<string, Letter>) => void; onBack: () => void }) {
+type ReviewProps = { letters: readonly ReadLetter[]; /** How dark ink was when the sheet was read. */ usual: number; onUse: (letters: Record<string, Letter>) => void; onBack: () => void };
+function Review({ letters, usual, onUse, onBack }: ReviewProps) {
   useLocale();
   const { work, untouched } = useDesk();
-  const usual = Math.round(usualLevel * 100);
-  const [level, setLevel] = useState(usual);
+  const [level, setLevel] = useState(Math.round(usual * 100));
   const wanted = useDeferredValue(level);
   const [traced, setTraced] = useState<Record<string, Letter | null>>(() => Object.fromEntries(letters.map(({ cell, letter }) => [cell.character, letter])));
   const mine = (character: string) => !untouched && isDrawn(work.letters[character]);
@@ -290,9 +298,9 @@ function Review({ letters, onUse, onBack }: { letters: readonly ReadLetter[]; on
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const stop = new AbortController();
-    inSlices(retraced(letters, wanted / 100), { signal: stop.signal, budget: 12 }).then(setTraced).catch(unlessStopped);
+    inSlices(retraced(letters, usual, wanted / 100), { signal: stop.signal, budget: 12 }).then(setTraced).catch(unlessStopped);
     return () => stop.abort();
-  }, [letters, wanted]);
+  }, [letters, usual, wanted]);
 
   const found = Object.entries(traced).filter((entry): entry is [string, Letter] => entry[1] !== null);
   const chosen = found.filter(([character]) => !left.has(character));
@@ -311,7 +319,8 @@ function Review({ letters, onUse, onBack }: { letters: readonly ReadLetter[]; on
       <div className="review-text">
         <p className="lead">{plural(found.length, "{count} character was found. Leave out what you don’t like.", "{count} characters were found. Leave out what you don’t like.")}</p>
         {empty ? <p>{plural(empty, "{count} box is empty.", "{count} boxes are empty.")}</p> : null}
-        <Dial label="Ink threshold" value={level} min={10} max={80} onChange={setLevel} />
+        {usual < usualLevel ? <p>The writing is pale. A dark felt pen gives cleaner letters.</p> : null}
+        <Dial label="Ink threshold" value={level} min={5} max={80} onChange={setLevel} />
         {overlap && drawnCount(work) ? (
           <label className="switch">
             <input

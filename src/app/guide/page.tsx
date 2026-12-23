@@ -64,11 +64,11 @@ export default function Page() {
         <p>The font comes as OTF for most programs, as TTF for older ones and as WOFF for websites. A set of light, regular and bold is made from the same strokes, and the proof sheet shows everything on paper.</p>
         <p>Keep the project file as well. It holds your strokes, so you can go on drawing on any other device.</p>
       </Row>
-      <Row title="Install">
+      <Row title="Install" id="install">
         <dl>
           <div>
             <dt>Windows</dt>
-            <dd>Right-click the font file and choose Install.</dd>
+            <dd>Double-click the font file, then choose Install.</dd>
           </div>
           <div>
             <dt>Mac</dt>
@@ -79,10 +79,15 @@ export default function Page() {
             <dd>Use an app that installs fonts, then find the font under Settings, General, Fonts.</dd>
           </div>
           <div>
+            <dt>Android</dt>
+            <dd>Android cannot install a font for all apps. Many drawing and design apps can open the file as a font of their own.</dd>
+          </div>
+          <div>
             <dt>Linux</dt>
             <dd>Copy the file into the folder .local/share/fonts in your home folder.</dd>
           </div>
         </dl>
+        <p>Unpack a ZIP file first. Close programs that were open and start them again, or the font may be missing from their list.</p>
         <p className="leaf-go">
           <a className="btn btn-main" href="/editor/">
             Open editor

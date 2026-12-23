@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Work_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { preload } from "react-dom";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { openGraph, product, twitter } from "@/site/product";
 import { lookBack } from "@/site/returning";
@@ -32,6 +33,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   preload("/fonts/house.woff", { as: "font", type: "font/woff", crossOrigin: "anonymous" });
   return (
     <html lang="en" className={work.variable} suppressHydrationWarning>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed text, nothing from outside goes in */}

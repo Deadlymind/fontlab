@@ -1,6 +1,6 @@
 // What can be made from the drawn characters: accented letters, quotes,
 // dashes, currency signs. So 87 drawings are enough to write in many languages.
-import { type Letter, mapLetter, type Outline, outlineOf } from "./letter";
+import { isStroke, type Letter, mapLetter, type Outline, outlineOf, steady } from "./letter";
 import { isAbove, knownMarks, lineOfPen, type Pen, strokesOf, usualPen, written } from "./marks";
 import { profileOf, rowCount } from "./spacing";
 import { boxOf, type Contour, mapContour } from "./vector";
@@ -44,6 +44,9 @@ const outlineFrom = (contours: readonly Contour[]): Outline | null => {
   return box ? { contours, box } : null;
 };
 
+/** Lines of a capital letter can be this thick and it still looks like one. */
+const thickest = 140;
+
 /** Everything the recipes below need to know about a font. Which drawn characters they ask for is noted in `asked`. */
 function bench(letters: Letters, weight: number, asked?: Set<string>) {
   const usual = usualPen(letters);
@@ -57,10 +60,15 @@ function bench(letters: Letters, weight: number, asked?: Set<string>) {
     const letter = drawn(character);
     return letter && outlineOf(letter, weight);
   };
-  /** The letter in another size. The pen keeps its width, so small signs do not look thin. */
+  /** The letter in another size. The pen keeps its width, so small signs do not look thin, but a fat pen writes them finer. */
   const sized = (character: string, x: number, y = x) => {
     const letter = drawn(character);
-    return letter && variant(letter, `size ${x} ${y} ${weight}`, () => outlineOf(mapLetter(letter, (px, py) => [px * x, py * y]), weight));
+    return letter && variant(letter, `size ${x} ${y} ${weight}`, () => {
+      const move = (px: number, py: number): [number, number] => [px * x, py * y];
+      const copy = mapLetter(letter, move);
+      const most = copy.some(isStroke) ? (y * thickest) / lineOfPen(usual) : weight;
+      return outlineOf(copy, steady(copy, Math.min(weight, most), { of: letter, move }));
+    });
   };
   /** The outline moved by a rule. `mirrored` when the rule turns it over. */
   const turned = (character: string, key: string, move: (x: number, y: number, box: Outline["box"]) => [number, number], mirrored = false) => {
@@ -69,11 +77,13 @@ function bench(letters: Letters, weight: number, asked?: Set<string>) {
     return letter && outline && variant(letter, `${key} ${weight}`, () => outlineFrom(outline.contours.map((contour) => mapContour(contour, (x, y) => move(x, y, outline.box), mirrored))));
   };
   /** A letter with a few more strokes of the pen, joined into one outline. */
-  const crossed = (character: string, sign: "bar" | "slash", places: (box: Outline["box"]) => [x: number, y: number, scale: number][]) => {
+  const crossed = (character: string, sign: "bar" | "slash" | "stem", places: (box: Outline["box"]) => [x: number, y: number, scale: number][]) => {
     const letter = drawn(character);
     const outline = plain(character);
     return letter && outline && variant(letter, `cross ${pen.pen} ${pen.width} ${pen.angle}`, () => {
-      const extra = places(outline.box).flatMap(([x, y, scale]) => strokesOf(sign, pen, x, y, scale));
+      // A fat pen crosses a letter with a finer line, or it would cover what is behind.
+      const fine = { ...pen, width: Math.max(8, pen.width * Math.min(1, 66 / thick)) };
+      const extra = places(outline.box).flatMap(([x, y, scale]) => strokesOf(sign, fine, x, y, scale));
       return outlineOf([{ contours: outline.contours }, ...extra]);
     });
   };
@@ -103,6 +113,9 @@ function put(outline: Outline, { left, centre, right, bottom, middle, top }: Pla
   return { outline, dx: Math.round(dx), dy: Math.round(dy) };
 }
 const widthOf = ({ box }: Outline) => box.right - box.left;
+const heightOf = ({ box }: Outline) => box.top - box.bottom;
+/** How far apart the middles of two outlines stand, one above the other: as usual, or farther when they would touch. */
+const over = (a: Outline, b: Outline, usual: number) => Math.max(usual, (heightOf(a) + heightOf(b)) / 2 + 26);
 /** The same outline several times in a row. */
 const row = (outline: Outline | null, count: number, gap: number, place: Place = {}): Piece[] | null =>
   outline && Array.from({ length: count }, (_, at) => put(outline, { ...place, left: at * (widthOf(outline) + gap) }));
@@ -114,14 +127,14 @@ const quote = (count: number, open: boolean): Recipe => ({ thick, comma }) => {
   if (!outline) return null;
   if (!open) return row(outline, count, thick * 0.7, { top: 730 });
   const { box } = outline;
-  const over = turnedOver.get(outline) ?? outlineFrom(outline.contours.map((contour) => mapContour(contour, (x, y) => [box.left + box.right - x, box.bottom + box.top - y])));
-  if (over) turnedOver.set(outline, over);
-  return row(over, count, thick * 0.7, { top: 730 });
+  const upturned = turnedOver.get(outline) ?? outlineFrom(outline.contours.map((contour) => mapContour(contour, (x, y) => [box.left + box.right - x, box.bottom + box.top - y])));
+  if (upturned) turnedOver.set(outline, upturned);
+  return row(upturned, count, thick * 0.7, { top: 730 });
 };
 const turnedOver = new WeakMap<Outline, Outline>();
 const angles = (character: "<" | ">", count: number): Recipe => ({ sized, thick }) => row(sized(character, 0.5, 0.62), count, thick * 0.5, { middle: 235 });
 const dash = (stretch: number): Recipe => ({ sized }) => one(sized("-", stretch, 1));
-const small = (character: string): Recipe => ({ sized }) => one(sized(character, 0.54), { top: 700 });
+const small = (character: string, size = 0.54): Recipe => ({ sized }) => one(sized(character, size), { top: 700 });
 const fraction = (upper: string, lower: string): Recipe => ({ sized, plain, thick }) => {
   const [a, line, b] = [sized(upper, 0.5), plain("/"), sized(lower, 0.5)];
   if (!a || !line || !b) return null;
@@ -150,6 +163,7 @@ const recipes: Record<string, Recipe> = {
   "}": ({ pen }) => one(written("}", pen)),
   "\u00DF": ({ pen }) => one(written("\u00DF", pen)),
   "\u00A3": ({ pen }) => one(written("\u00A3", pen)),
+  "\u00A7": ({ pen }) => one(written("\u00A7", pen)),
   "\u2018": quote(1, true),
   "\u2019": quote(1, false),
   "\u201A": ({ comma }) => one(comma()),
@@ -181,13 +195,17 @@ const recipes: Record<string, Recipe> = {
   "\u00F7": ({ sized, dot }) => {
     const line = sized("-", 1.35, 1);
     const point = line && dot();
-    return line && point && [put(line, { left: 0, middle: 240 }), put(point, { centre: widthOf(line) / 2, middle: 390 }), put(point, { centre: widthOf(line) / 2, middle: 90 })];
+    if (!line || !point) return null;
+    const apart = over(line, point, 150);
+    return [put(line, { left: 0, middle: 240 }), put(point, { centre: widthOf(line) / 2, middle: 240 + apart }), put(point, { centre: widthOf(line) / 2, middle: 240 - apart })];
   },
   "\u00B1": ({ plain, sized }) => {
     const [plus, line] = [plain("+"), sized("-", 1.35, 1)];
-    return plus && line && [put(plus, { left: 0, middle: 290 }), put(line, { centre: widthOf(plus) / 2, middle: 40 })];
+    return plus && line && [put(plus, { left: 0, middle: 290 }), put(line, { centre: widthOf(plus) / 2, middle: 290 - over(plus, line, 250) })];
   },
   "\u00B0": ({ sized }) => one(sized("o", 0.46), { top: 700 }),
+  "\u00AA": small("a", 0.62),
+  "\u00BA": small("o", 0.62),
   "\u00B9": small("1"),
   "\u00B2": small("2"),
   "\u00B3": small("3"),
@@ -195,6 +213,7 @@ const recipes: Record<string, Recipe> = {
   "\u00BD": fraction("1", "2"),
   "\u00BE": fraction("3", "4"),
   "\u20AC": ({ crossed }) => one(crossed("C", "bar", (box) => [[box.left + (box.right - box.left) * 0.32, box.bottom + (box.top - box.bottom) * 0.58, 1.25], [box.left + (box.right - box.left) * 0.3, box.bottom + (box.top - box.bottom) * 0.42, 1.2]])),
+  "\u00A2": ({ crossed }) => one(crossed("c", "stem", (box) => [[(box.left + box.right) / 2, (box.bottom + box.top) / 2, 1]])),
   "\u00A5": ({ crossed }) => one(crossed("Y", "bar", (box) => [[(box.left + box.right) / 2, box.bottom + (box.top - box.bottom) * 0.4, 1.2], [(box.left + box.right) / 2, box.bottom + (box.top - box.bottom) * 0.24, 1.2]])),
   "\u00A9": inRing("C"),
   "\u00AE": inRing("R"),
@@ -278,6 +297,9 @@ function accent(kit: Bench, base: string, marks: readonly string[]): Made | null
   }
   return { pieces, like: base };
 }
+
+/** Can this character be made, once the letters behind it are drawn? */
+export const canMake = (character: string): boolean => character in recipes || accents.some(([made]) => made === character);
 
 /**
  * What somebody has to draw to get a character: A for Ä, a and e for æ. Nothing for what the pen writes

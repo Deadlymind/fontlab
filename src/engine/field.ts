@@ -12,14 +12,27 @@ export type Nib = { pen: PenStyle; width: number; angle: number };
 export const step = 4;
 const far = 1e4;
 
-export type Field = { left: number; bottom: number; cols: number; rows: number; data: Float32Array };
+export type Field = {
+  left: number;
+  bottom: number;
+  cols: number;
+  rows: number;
+  data: Float32Array;
+  /** How far from the ink the distances are still right. */
+  room: number;
+  /** Ink that covers fewer square units than this is dust. */
+  dust: number;
+};
 
-export function emptyField(box: Box): Field {
-  const left = Math.floor(box.left / step) * step - 2 * step;
-  const bottom = Math.floor(box.bottom / step) * step - 2 * step;
-  const cols = Math.ceil((box.right - left) / step) + 3;
-  const rows = Math.ceil((box.top - bottom) / step) + 3;
-  return { left, bottom, cols, rows, data: new Float32Array(cols * rows).fill(far) };
+/** The whole unit below a place, or the place itself when only the rounding of the computer keeps it from being whole. */
+const below = (place: number) => Math.floor(place + 1e-6);
+/** The grid lies the same way around every letter, so that a letter keeps its outline when it moves by whole units. */
+export function emptyField(box: Box, room = 0): Field {
+  const left = below(box.left - room) - 2 * step;
+  const bottom = below(box.bottom - room) - 2 * step;
+  const cols = Math.ceil((box.right + room - left) / step) + 3;
+  const rows = Math.ceil((box.top + room - bottom) / step) + 3;
+  return { left, bottom, cols, rows, data: new Float32Array(cols * rows).fill(far), room, dust: 260 };
 }
 
 /** The marker is a flat edge with slightly rounded corners: half its length along the edge, and half its thickness. */
@@ -42,6 +55,16 @@ export function brushRadii(line: readonly number[], width: number): number[] {
     const end = leave > 0 ? Math.min(1, 0.2 + (0.8 * (total - distance)) / leave) : 1;
     return Math.max(5, (width / 2) * pressed * start * end);
   });
+}
+
+/** The ink that a line has at its thickest place, in square units: what a single tap of the pen leaves. */
+export function tapOf(line: readonly number[], nib: Nib): number {
+  if (nib.pen === "marker") {
+    const { long, thick } = markerTip(nib.width);
+    return Math.PI * thick * thick + 4 * long * thick;
+  }
+  const radius = nib.pen === "brush" ? brushRadii(line, nib.width).reduce((most, one) => Math.max(most, one), 0) : nib.width / 2;
+  return Math.PI * radius * radius;
 }
 
 /** How far the ink can reach from the middle of the line. */
@@ -95,7 +118,7 @@ export function sweep(field: Field, middle: readonly number[], nib: Nib, erase =
   const line = thinned(middle.map((value, at) => (at % 3 === 2 ? (brush ? brush[(at - 2) / 3] : nib.width / 2) : value)));
   const count = line.length / 3;
   const { left, bottom, cols, rows, data } = field;
-  const margin = 2.5 * step;
+  const margin = 2.5 * step + field.room;
   const tip = markerTip(nib.width);
   const turned = (nib.angle * Math.PI) / 180;
   const nx = Math.cos(turned) * tip.long;
@@ -161,7 +184,7 @@ export function fill(field: Field, loops: readonly Loop[], grow = 0): void {
   const { left, bottom, cols, rows, data } = field;
   const near = new Float32Array(cols * rows).fill(far);
   const winding = new Int16Array(cols * rows);
-  const margin = 2.5 * step + Math.abs(grow);
+  const margin = 2.5 * step + field.room + Math.abs(grow);
   for (const loop of loops) {
     for (let at = 0, before = loop.length - 2; at < loop.length; before = at, at += 2) {
       const ax = loop[before];

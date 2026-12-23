@@ -11,12 +11,12 @@ import { housePen } from "@/engine/starter";
 import { sample } from "@/hand/covers";
 import { t } from "@/i18n";
 import { fileName, type History, readKey, removeKey, save, toast, useDraft, useHistory, writeKey } from "@/kit";
-import { before as shelf, draft, type FromHome, fromHome } from "@/site/handover";
+import { before, draft, type FromHome, fromHome } from "@/site/handover";
 import { remember } from "@/site/returning";
 import { useLocale } from "@/use-locale";
 import { titleOf } from "./exports";
 import { type Live, useLive } from "./live";
-import { allCharacters, changedLetter, drawnCount, isDrawn, missingIn, ownWork, sampleWork, type Work, withLetter, withLetters, withPen, withSides } from "./work";
+import { allCharacters, changedLetter, drawnCount, isDrawn, missingIn, nextAfter, orNothing, ownWork, sampleWork, shelved, type Work, withLetter, withLetters, withPen, withSides } from "./work";
 
 export type View = { readonly guides: boolean; readonly model: boolean; readonly neighbours: boolean };
 export type Tab = "draw" | "letters" | "text" | "spacing";
@@ -51,7 +51,7 @@ export type Desk = {
   readonly select: (character: string) => void;
   /** Steps through the character sheet. */
   readonly step: (by: 1 | -1) => void;
-  /** The next character that nobody has drawn, in the order in which they are quickest to draw. */
+  /** The next character to draw: one that the text needs, if there is any. */
   readonly next: string | null;
   /** Characters of the sample text that the font does not have yet. */
   readonly missing: readonly string[];
@@ -90,9 +90,8 @@ export type Desk = {
   readonly loadSample: () => void;
   readonly openProject: (file: File) => Promise<void>;
   readonly saveProject: () => void;
-  /** The font that was open before this one, if it is still on this device. */
-  readonly before: string | null;
-  readonly goBack: () => void;
+  /** The fonts that were open before this one and are still on this device, the newest first. */
+  readonly before: readonly { readonly name: string; readonly drawn: number; readonly open: () => void }[];
   readonly takeLetters: (letters: Readonly<Record<string, Letter>>, name?: string) => void;
   /** True while the last change waits to be written to this device. */
   readonly saving: boolean;
@@ -126,7 +125,13 @@ function useMakeDesk(): Desk {
   const [tab, setTab] = useState<Tab>("draw");
   const [picks, setPicks] = useState<{ of: string; parts: ReadonlySet<number> }>({ of: "", parts: nothing });
   const [clip, setClip] = useState<{ from: string; letter: Letter } | null>(null);
-  const [kept, setKept] = useState<Kept | null>(null);
+  const [shelf, setShelf] = useState<readonly Kept[]>([]);
+  /** The same, known before the page is drawn again. */
+  const shelfNow = useRef(shelf);
+  const fillShelf = useCallback((all: readonly Kept[]) => {
+    shelfNow.current = all;
+    setShelf(all);
+  }, []);
   const [opening, setOpening] = useState(true);
   const [paper, setPaper] = useState(false);
   const live = useLive(opening ? null : work);
@@ -183,16 +188,16 @@ function useMakeDesk(): Desk {
     (next: Work, on: string, message?: string) => {
       const own = work !== pristine && drawnCount(work) > 0;
       if (own) {
-        const old: Kept = { work, current, pen, view };
-        setKept(old);
-        writeKey(shelf, old).catch(() => undefined);
+        const all = shelved(shelfNow.current, { work, current, pen, view });
+        fillShelf(all);
+        writeKey(before, all).catch(() => undefined);
       }
       stepping.current = false;
       change(next);
       setCurrent(on);
       if (message) toast.success(message, own ? takeBack(work, next) : { id: "desk" });
     },
-    [work, pristine, current, pen, view, change, takeBack],
+    [work, pristine, current, pen, view, fillShelf, change, takeBack],
   );
 
   const takeLetters = useCallback<Desk["takeLetters"]>(
@@ -222,11 +227,22 @@ function useMakeDesk(): Desk {
     arrive.current = async () => {
       const wish = window.location.hash;
       if (wish) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      const [brought, old] = await Promise.all([readKey<FromHome>(fromHome), readKey<Kept>(shelf)]).catch(() => [undefined, undefined] as const);
-      if (old) setKept(old);
+      const [brought, old] = await Promise.all([readKey<FromHome>(fromHome), readKey<Kept | Kept[]>(before)]).catch(() => [undefined, undefined] as const);
+      // There used to be only one.
+      if (old) fillShelf([old].flat());
       if (brought) {
         await removeKey(fromHome);
-        takeLetters(brought.letters, brought.name);
+        const own = brought.name || untouched ? undefined : Object.keys(brought.letters).find((character) => isDrawn(work.letters[character]));
+        if (own) {
+          // What somebody has drawn here is not replaced unasked.
+          setCurrent(own);
+          const use = () => {
+            const added = withLetters(shown.current, brought.letters);
+            toast.success(t("Added to “{name}”", { name: titleOf(added) }), takeBack(shown.current, added));
+            change(added);
+          };
+          toast(t("“{name}” already has a letter for {glyph}. It stays as it is.", { name: titleOf(work), glyph: own }), { id: "desk", duration: 15_000, action: { label: t("Use the new one"), onClick: use } });
+        } else takeLetters(brought.letters, brought.name);
       } else if (wish === "#own" && untouched) replace(ownWork(t("My Hand"), work.text), drawingOrder[0]);
       if (wish === "#paper") setPaper(true);
       setOpening(false);
@@ -241,12 +257,8 @@ function useMakeDesk(): Desk {
     setTab("draw");
   }, []);
   const all = allCharacters(work);
-  const next = useMemo(() => {
-    const from = drawingOrder.indexOf(current);
-    return [...drawingOrder.slice(from + 1), ...drawingOrder.slice(0, from + 1)].find((character) => character !== current && !isDrawn(work.letters[character])) ?? null;
-  }, [work.letters, current]);
-
   const missing = useMemo(() => (live ? missingIn(work.text, live.face.glyphs) : []), [live, work.text]);
+  const next = useMemo(() => nextAfter(current, work.letters, missing), [work.letters, current, missing]);
 
   const setLetter = useCallback((to: Letter, label?: string) => change((now) => withLetter(now, current, to), label && `${label} ${current}`), [change, current]);
   const picked = useMemo(() => (picks.of === current && picks.parts.size ? new Set([...picks.parts].filter((part) => part < letter.length)) : nothing), [picks, current, letter.length]);
@@ -300,7 +312,7 @@ function useMakeDesk(): Desk {
     setLetter,
     add: (stroke) => {
       // Before the last draft is back, a stroke would land in the wrong font.
-      if (!opening && (letter.length || !stroke.erase)) setLetter([...letter, stroke]);
+      if (!opening && (letter.length || !stroke.erase)) setLetter(orNothing([...letter, stroke]));
     },
     picked,
     pick: (part, more) => {
@@ -335,7 +347,7 @@ function useMakeDesk(): Desk {
       }, `sides ${current}`),
     remove: () => {
       if (!letter.length) return;
-      setLetter(picked.size ? letter.filter((_, at) => !picked.has(at)) : none);
+      setLetter(picked.size ? orNothing(letter.filter((_, at) => !picked.has(at))) : none);
       drop();
     },
     copyLetter: () => {
@@ -375,10 +387,9 @@ function useMakeDesk(): Desk {
       }
     },
     saveProject: () => save(new Blob([writeProject({ ...work, current })], { type: "application/json" }), fileName(`${titleOf(work)}.fontlab`, "json"), { next: [] }),
-    before: kept && kept.work !== work ? titleOf(kept.work) : null,
-    goBack: () => {
-      if (kept) replace(kept.work, kept.current, t("Opened “{name}”", { name: titleOf(kept.work) }));
-    },
+    before: shelf
+      .filter((one) => one.work !== work)
+      .map((one) => ({ name: titleOf(one.work), drawn: drawnCount(one.work), open: () => replace(one.work, one.current, t("Opened “{name}”", { name: titleOf(one.work) })) })),
     takeLetters,
     saving: pending && !untouched,
     savedAt: untouched ? null : savedAt,

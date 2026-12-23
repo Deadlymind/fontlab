@@ -24,6 +24,16 @@ body:has(.studio) {
   height: max(100dvh - 64px, 560px);
   background: var(--sheet);
 }
+/* Messages stand over the end of the character list, above the band: there they hide neither the letter nor the text. */
+@media (min-width: 1000px) {
+  body:has(.studio) {
+    --k-toast-align: end;
+    --k-toast-bottom: calc(var(--band, 0px) + 14px);
+  }
+  body:has(.studio) .k-toast {
+    max-width: calc(var(--letters) - 24px);
+  }
+}
 /* The desk appears in one piece. On a slow line its lower half arrives later and would push the board up. */
 .studio:not(:has(> .tabs)) {
   visibility: hidden;
@@ -168,7 +178,8 @@ body:has(.studio) {
   align-items: center;
   gap: 2px 8px;
   min-height: 50px;
-  padding: 2px 10px 2px 12px;
+  padding-block: 2px;
+  padding-inline: 12px 10px;
   cursor: pointer;
 }
 .pens-kinds input {
@@ -542,6 +553,10 @@ body:has(.studio) {
   resize: none;
   direction: ltr;
 }
+/* There the text begins at the edge of the window. */
+[dir="rtl"] .line-text textarea {
+  padding-inline: var(--side) 0.1em;
+}
 .line-text textarea,
 .field-live {
   font-family: "Working Hand", "Ghost Hand", var(--sans);
@@ -555,7 +570,8 @@ body:has(.studio) {
 }
 .line-pairs {
   max-height: min(40svh, 330px);
-  padding: 12px 0 14px 8px;
+  padding-block: 12px 14px;
+  padding-inline: 8px 0;
   overflow-y: auto;
 }
 /* Only where it takes longer than a moment. */
@@ -609,7 +625,8 @@ body:has(.studio) {
   align-items: start;
   gap: 10px;
   max-height: min(40svh, 330px);
-  padding: 10px var(--side) 16px 20px;
+  padding-block: 10px 16px;
+  padding-inline: 20px var(--side);
   overflow-y: auto;
 }
 .line-set {
@@ -1002,5 +1019,10 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
   }
   .bar-paper {
     display: none;
+  }
+}
+@media (max-width: 350px) {
+  .field-bar .icon {
+    width: 38px;
   }
 }

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { characters } from "@/engine/characters";
 import type { Stroke } from "@/engine/letter";
 import { starter } from "@/engine/starter";
-import { allCharacters, changedLetter, drawnCount, isDrawn, missingIn, ownWork, sampleWork, spacedText, usualHeight, withLetter, withLetters, without, withPair, withPen, withSides, withSpacing } from "./work";
+import { allCharacters, changedLetter, drawnCount, isDrawn, missingIn, nextAfter, orNothing, ownWork, sampleWork, shelved, spacedText, usualHeight, withLetter, withLetters, without, withPair, withPen, withSides, withSpacing } from "./work";
 
 const house = starter();
 const sample = sampleWork("Sample", "Hello");
@@ -46,6 +46,33 @@ it("sets and resets spacing by hand", () => {
   expect(withSides(set, "a", null).spacing.sides).toEqual({});
   expect(withPair(set, "AV", null).spacing.pairs).toEqual({});
   expect(withSpacing(set, { space: 50 }).spacing.pairs).toEqual({ AV: -40 });
+});
+
+it("counts a letter that the eraser took away as empty", () => {
+  const wiped = [...house.l, { ...(house.l[0] as Stroke), pen: "mono" as const, width: 200, erase: true }];
+  expect(orNothing(wiped)).toEqual([]);
+  expect(orNothing(house.l)).toBe(house.l);
+});
+
+it("leads to the letter that the text needs next, then through the rest of the sheet", () => {
+  const { a, b, e, l, o } = house;
+  expect(nextAfter("b", { a, b }, ["H", "e", "l", "o"])).toBe("e");
+  expect(nextAfter("e", { a, b, e }, ["H", "l", "o"])).toBe("l");
+  // Capitals come after the small letters, and after the end it begins again.
+  expect(nextAfter("o", { a, b, e, l, o }, ["H"])).toBe("H");
+  expect(nextAfter("H", { a, b }, ["e"])).toBe("e");
+  expect(nextAfter("a", { a, b }, [])).toBe("c");
+  // A character that is not on the sheet comes when the text has it.
+  expect(nextAfter("b", { a, b }, ["ж"])).toBe("ж");
+  expect(nextAfter("a", house, [])).toBeNull();
+});
+
+it("keeps the last five fonts that made room for another one", () => {
+  const kept = Array.from({ length: 7 }, (_, at) => ({ work: ownWork(`Font ${at}`, "") }));
+  const names = (shelf: typeof kept) => shelf.map(({ work }) => work.name.slice(-1)).join("");
+  const shelf = kept.reduce<typeof kept>((all, one) => shelved(all, one), []);
+  expect(names(shelf)).toBe("65432");
+  expect(names(shelved(shelf, shelf[2]))).toBe("46532");
 });
 
 it("gives all letters another pen", () => {

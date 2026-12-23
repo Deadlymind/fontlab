@@ -1,7 +1,7 @@
 "use client";
 // The blue band: a text of your own in the font as it is now, and the space between its letters.
 import { RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dial } from "@/board/Dial";
 import { kernBetween, usualSpacing } from "@/engine/face";
 import { limits } from "@/engine/project";
@@ -28,7 +28,20 @@ function composed(field: HTMLTextAreaElement): string {
 
 export function Line() {
   useLocale();
-  const { work, live, untouched, change, select, missing, tab, setTab, current, sides, moveSide } = useDesk();
+  const { work, live, untouched, change, select, next, missing, tab, setTab, current, sides, moveSide } = useDesk();
+  const band = useRef<HTMLElement>(null);
+  // Messages stand above the band: see editor.css.
+  useEffect(() => {
+    const element = band.current;
+    if (!element) return;
+    const { style } = document.documentElement;
+    const watcher = new ResizeObserver(() => style.setProperty("--band", `${element.offsetHeight}px`));
+    watcher.observe(element);
+    return () => {
+      watcher.disconnect();
+      style.removeProperty("--band");
+    };
+  }, []);
   const [mode, setMode] = useState<"text" | "spacing">("text");
   const [chosen, setSize] = useState<number | null>(null);
   const [picked, setPair] = useState<string | null>(null);
@@ -47,10 +60,12 @@ export function Line() {
   // Its letters may be gone by now, after Undo or in a new font.
   const pair = picked && live && [...picked].every((character) => live.face.glyphs.has(character)) ? picked : null;
   const [first, second] = pair ? [...pair] : [];
+  // The same letter that the drawing field offers next.
+  const wanted = next && missing.includes(next) ? next : missing[0];
   const kern = live && first && second ? (spacing.pairs[first + second] ?? kernBetween(live.face, first, second)) : 0;
 
   return (
-    <section className="line" aria-label={t("Preview text")} data-panel="text" data-mode={shown}>
+    <section ref={band} className="line" aria-label={t("Preview text")} data-panel="text" data-mode={shown}>
       <div className="line-side">
         <fieldset className="line-modes" aria-label={t("View")}>
           <button type="button" aria-pressed={shown === "text"} onClick={() => turn("text")}>
@@ -91,11 +106,11 @@ export function Line() {
             }}
           />
           <div className="line-missing" role="status">
-            {missing.length ? (
+            {wanted ? (
               <>
                 <p>{lacking(missing.length)}</p>
-                <button type="button" className="btn" onClick={() => select(missing[0])}>
-                  {t("Draw {glyph}", { glyph: missing[0] })}
+                <button type="button" className="btn" onClick={() => select(wanted)}>
+                  {t("Draw {glyph}", { glyph: wanted })}
                 </button>
               </>
             ) : null}
@@ -133,7 +148,7 @@ export function Line() {
                     Back to automatic
                   </button>
                 ) : (
-                  <p className="small">{kern ? t("Set automatically: {value}", { value: signed(kern) }) : t("The usual space fits this pair.")}</p>
+                  <p className="small">{!spacing.kerning ? t("Kerning is off. Every pair keeps its usual space.") : kern ? t("Set automatically: {value}", { value: signed(kern) }) : t("The usual space fits this pair.")}</p>
                 )}
               </div>
             ) : drawnCount(work) ? (

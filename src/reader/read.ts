@@ -20,13 +20,17 @@ type Options = {
   signal?: AbortSignal;
   onSheet?: (sheet: FoundSheet) => void;
   onLetter?: (letter: ReadLetter, done: number, all: number) => void;
+  /** Pale writing is looked at twice. */
+  onAgain?: (done: number, all: number) => void;
 };
+/** `level` is how dark ink had to be on this sheet: less when the writing is pale. */
+export type SheetRead = { readonly sheet: FoundSheet; readonly letters: readonly ReadLetter[]; readonly level: number };
 
-export function readSheet(photo: Blob, { signal, onSheet, onLetter }: Options = {}): Promise<{ sheet: FoundSheet; letters: ReadLetter[] }> {
+export function readSheet(photo: Blob, { signal, onSheet, onLetter, onAgain }: Options = {}): Promise<SheetRead> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     let sheet: FoundSheet = { corners: [], characters: [] };
-    const letters: ReadLetter[] = [];
+    const letters = new Map<string, ReadLetter>();
     const stop = () => settle(() => reject(signal?.reason));
     const settle = (answer: () => void) => {
       signal?.removeEventListener("abort", stop);
@@ -41,9 +45,10 @@ export function readSheet(photo: Blob, { signal, onSheet, onLetter }: Options = 
         onSheet?.(sheet);
       } else if (told.kind === "cell") {
         const read = { cell: told.cell, letter: told.letter };
-        letters.push(read);
+        letters.set(told.cell.character, read);
         onLetter?.(read, told.done, told.all);
-      } else if (told.kind === "end") settle(() => resolve({ sheet, letters }));
+      } else if (told.kind === "again") onAgain?.(told.done, told.all);
+      else if (told.kind === "end") settle(() => resolve({ sheet, letters: [...letters.values()], level: told.level }));
       else settle(() => reject(new NoSheet(told.kind === "miss" ? told.marks : null)));
     };
     if (signal?.aborted) stop();

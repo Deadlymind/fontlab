@@ -14,6 +14,7 @@ import { useLocale } from "@/use-locale";
 import { useHands } from "./Hands";
 import { fitting, slot, spell } from "./word";
 
+const yours = (count: number) => plural(count, "{count} letter on this page is now yours.", "{count} letters on this page are now yours.");
 const em = (units: number) => `${units / 1000}em`;
 
 export function Missing() {
@@ -79,7 +80,15 @@ export function Missing() {
             {sentence}
           </span>
         </h1>
-        <p className="lead">Draw the missing letter. When you lift the pen, FontLab makes a font from your strokes, and your letter appears all over this page.</p>
+        {/* Both texts keep their room, so that nothing moves when the pen lifts. */}
+        <div className="missing-lead">
+          <p className="lead" data-away={drawn}>
+            Draw the missing letter. When you lift the pen, FontLab makes a font from your strokes, and your letter appears all over this page.
+          </p>
+          <p className="lead" data-away={!drawn}>
+            Your letter is part of the font now, and it appears all over this page. Undo it and draw again as often as you like.
+          </p>
+        </div>
       </div>
 
       <div className="missing-word">
@@ -118,24 +127,28 @@ export function Missing() {
 
       <div className="missing-foot">
         <div className="missing-tools">
-          {drawn ? (
-            <>
-              <button type="button" className="plain" onClick={undo} disabled={!canUndo}>
-                <Undo2 size={19} aria-hidden="true" />
-                Undo
-              </button>
-              <button type="button" className="plain" onClick={() => change([])}>
-                <Eraser size={19} aria-hidden="true" />
-                Clear letter
-              </button>
-            </>
-          ) : (
+          <div data-away={drawn}>
             <button type="button" className="plain" onClick={writeForMe}>
               <HandIcon size={19} aria-hidden="true" />
               Write it for me
             </button>
-          )}
-          <p role="status">{count ? plural(count, "{count} letter on this page is now yours.", "{count} letters on this page are now yours.") : ""}</p>
+          </div>
+          <div data-away={!drawn}>
+            <button type="button" className="plain" onClick={undo} disabled={!canUndo}>
+              <Undo2 size={19} aria-hidden="true" />
+              Undo
+            </button>
+            <button type="button" className="plain" onClick={() => change([])}>
+              <Eraser size={19} aria-hidden="true" />
+              Clear letter
+            </button>
+            <p aria-hidden="true" data-away={!count}>
+              {yours(count || 40)}
+            </p>
+          </div>
+          <p className="sr-only" role="status">
+            {count ? yours(count) : ""}
+          </p>
         </div>
         <div className="missing-go">
           <a href="/editor/#paper">Or write it on paper</a>

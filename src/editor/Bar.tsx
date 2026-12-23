@@ -3,31 +3,44 @@
 import { ChevronDown, Download, FilePlus2, Folder, FolderOpen, History, ScanText, Save, Shapes } from "lucide-react";
 import { useState } from "react";
 import { longestName } from "@/engine/project";
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { save, SendMenu, toast } from "@/kit";
 import { useLocale } from "@/use-locale";
-import { factsOf, type Format, made, menuName, titleOf } from "./exports";
+import { factsOf, type Format, made } from "./exports";
 import { Menu, MenuRow } from "./Menu";
 import { useDesk } from "./useDesk";
-import { drawnCount } from "./work";
+import { drawnCount, type Work } from "./work";
+
+/** Fonts that somebody can install. The other files are for websites and for printing. */
+const installs: readonly Format[] = ["otf", "ttf", "family"];
+/** A double click means one file, also when the first one was ready in between. */
+let running = false;
+let last: { work: Work; format: Format; at: number } | null = null;
+const again = (work: Work, format: Format) => running || (last?.work === work && last.format === format && performance.now() - last.at < 1200);
 
 /** Makes files and says so when there is nothing to make them from. */
 export function useDownload(): { busy: string | null; download: (format: Format) => Promise<void> } {
   const { work, live } = useDesk();
   const [busy, setBusy] = useState<string | null>(null);
   const download = async (format: Format) => {
-    if (busy) return;
+    if (again(work, format)) return;
     if (!drawnCount(work)) {
       toast.error(t("Draw a character before exporting."), { id: "saved" });
       return;
     }
+    running = true;
     setBusy(t("Making the font"));
     try {
       const { blob, name } = await made(format, work, live?.work === work ? live.face : null, (done, all) => setBusy(t("Making {done} of {all}", { done: done + 1, all })));
-      save(blob, name);
+      if (installs.includes(format)) {
+        save(blob, name, { quiet: true });
+        toast.success(t("Saved {name}", { name }), { id: "saved", duration: 15_000, action: { label: t("How to install it"), onClick: () => window.open("/guide/#install", "_blank", "noopener") } });
+      } else save(blob, name);
     } catch {
       toast.error(t("The font could not be created. Check your imported characters and try again."), { id: "saved" });
     } finally {
+      running = false;
+      last = { work, format, at: performance.now() };
       setBusy(null);
     }
   };
@@ -39,7 +52,6 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
   const desk = useDesk();
   const { work, live, change, untouched, saving, savedAt, refused } = desk;
   const { busy, download } = useDownload();
-  const menu = menuName(work);
   const formats: readonly { format: Format; title: string; note: string }[] = [
     { format: "otf", title: "OpenType font (.otf)", note: "For Windows, Mac and most programs" },
     { format: "ttf", title: "TrueType font (.ttf)", note: "For older programs" },
@@ -54,6 +66,7 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
         value={work.name}
         aria-label={t("Font family")}
         translate="no"
+        dir="auto"
         maxLength={longestName}
         placeholder={t("My Hand")}
         spellCheck={false}
@@ -83,7 +96,9 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
           <MenuRow className="menu-paper" icon={<ScanText size={21} aria-hidden="true" />} title={t("Paper sheet")} note={t("Print it and write")} onClick={() => desk.setPaper(true)} />
           <MenuRow icon={<FilePlus2 size={21} aria-hidden="true" />} title={t("Start blank")} onClick={desk.startBlank} />
           <MenuRow icon={<Shapes size={21} aria-hidden="true" />} title={t("Load sample")} onClick={desk.loadSample} disabled={untouched} />
-          {desk.before === null ? null : <MenuRow icon={<History size={21} aria-hidden="true" />} title={t("Go back to “{name}”", { name: desk.before })} onClick={desk.goBack} />}
+          {desk.before.map(({ name, drawn, open }, at) => (
+            <MenuRow key={at} icon={<History size={21} aria-hidden="true" />} title={t("Go back to “{name}”", { name })} note={plural(drawn, "{count} character drawn", "{count} characters drawn")} onClick={open} />
+          ))}
         </Menu>
         <button type="button" className="plain bar-paper" onClick={() => desk.setPaper(true)}>
           <ScanText size={20} aria-hidden="true" />
@@ -107,7 +122,6 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
         >
           <div className="menu-facts small">
             <p>{live ? factsOf(live.face) : ""}</p>
-            {menu === titleOf(work) ? null : <p>{t("Font menus show it as “{name}”.", { name: menu })}</p>}
           </div>
           {formats.map(({ format, title, note }) => (
             <MenuRow key={format} title={title} note={note} onClick={() => void download(format)} />
@@ -115,7 +129,7 @@ export function Bar({ onOpen }: { onOpen: () => void }) {
           <SendMenu
             className="menu-row menu-send"
             like={{ name: "font.otf", type: "font/otf" }}
-            disabled={!drawnCount(work)}
+            idle={drawnCount(work) ? undefined : t("Draw a character before exporting.")}
             make={async () => {
               const { blob, name } = await made("otf", work, live?.work === work ? live.face : null);
               return [new File([blob], name, { type: blob.type })];

@@ -87,7 +87,7 @@ export function edges({ left, bottom, cols, rows, data }: Grid, size: number, le
   return loops;
 }
 
-/** Drops dust: outer edges and holes that enclose less than so many square units. */
+/** Drops dust: ink and holes that cover less than so many square units. */
 export function withoutDust(loops: readonly Loop[], ink = 260, hole = 160): Loop[] {
   return loops.filter((loop) => {
     const area = doubleArea(loop) / 2;

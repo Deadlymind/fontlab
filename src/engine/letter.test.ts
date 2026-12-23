@@ -1,11 +1,13 @@
 import { expect, it } from "vitest";
 import { characters } from "./characters";
-import { board, flipLetter, type Letter, live, mapLetter, moveLetter, outlineOf, partAt, reink, type Stroke } from "./letter";
+import { board, flipLetter, type Letter, live, mapLetter, moveLetter, outlineOf, partAt, reink, type Stroke, within } from "./letter";
 import { starter } from "./starter";
 import { doubleArea, flatten } from "./vector";
 
 const house = starter();
-const ink = (letter: Letter, weight = 1) => (outlineOf(letter, weight)?.contours ?? []).reduce((sum, contour) => sum + doubleArea(flatten(contour)) / 2, 0);
+const ink = (letter: Letter, weight = 1) => (outlineOf(letter, weight)?.contours ?? []).reduce((sum, contour) => sum + doubleArea(flatten(contour, 3)) / 2, 0);
+const contoursOf = (letter: Letter, weight = 1) => outlineOf(letter, weight)?.contours.length ?? 0;
+const round = (width: number, points: readonly (readonly [x: number, y: number])[]): Stroke => ({ pen: "mono", width, angle: 0, smooth: 0, points: points.flatMap(([x, y]) => [x, y, 0.5]) });
 
 it("has 87 different characters", () => {
   expect(characters).toHaveLength(87);
@@ -26,6 +28,38 @@ it("draws the whole house alphabet inside the board, with the right holes", () =
   expect(loops("aAoOdepqg690")).toEqual(Array(12).fill(2));
   expect(loops("B8ij:;!?%")).toEqual([3, 3, 2, 2, 2, 2, 2, 2, 5]);
   expect(loops("cClLvsTxZ147")).toEqual(Array(12).fill(1));
+});
+
+it("leaves ink wherever a pen has touched the paper", () => {
+  const tap = (pen: Stroke["pen"], width: number): Letter => [{ pen, width, angle: 0, smooth: 24, points: [500, 300, 0.5] }];
+  for (const width of [8, 12, 20, 40, 92, 180]) {
+    for (const pen of ["mono", "brush", "marker"] as const) expect(contoursOf(tap(pen, width)), `${pen} ${width}`).toBe(1);
+    if (width >= 12) expect(ink(tap("mono", width)) / (Math.PI * (width / 2) ** 2), String(width)).toBeCloseTo(1, 1);
+  }
+  // The eraser leaves crumbs, and those are not ink.
+  const crumb: Letter = [round(40, [[300, 300], [600, 300]]), { ...round(60, [[314, 300], [600, 300]]), erase: true }];
+  expect(outlineOf(crumb)).toBeNull();
+});
+
+it("keeps an opening with one straight side", () => {
+  // A flat arch over a straight line. The white between them is the piece of a circle above a straight cut.
+  const radius = (200 ** 2 + 90 ** 2) / (2 * 90);
+  const arch = Array.from({ length: 41 }, (_, at) => [300 + at * 10, 300 + Math.sqrt(radius ** 2 - (at * 10 - 200) ** 2) - (radius - 90)] as const);
+  const outline = outlineOf([round(40, [[300, 300], [700, 300]]), round(40, arch)]);
+  const [inner, cut] = [radius - 20, radius - 90 + 20];
+  const white = inner ** 2 * Math.acos(cut / inner) - cut * Math.sqrt(inner ** 2 - cut ** 2);
+  expect(outline?.contours).toHaveLength(2);
+  expect(doubleArea(flatten(outline?.contours[1] ?? [[0, 0]], 3)) / -2 / white).toBeCloseTo(1, 1);
+  expect(within((outline?.contours ?? []).map((contour) => flatten(contour)), 500, 345)).toBe(false);
+});
+
+it("gives a letter the same outline wherever it stands", () => {
+  for (const character of "aW[]g%") {
+    const moved = moveLetter(house[character], 7, -3);
+    expect(moved, character).not.toBe(house[character]);
+    // A copy that nobody has seen before is worked out from its points.
+    expect(outlineOf(structuredClone(moved)), character).toEqual({ contours: outlineOf(moved)?.contours, box: outlineOf(moved)?.box });
+  }
 });
 
 it("moves a letter, but never over the edge of the board", () => {
@@ -58,6 +92,15 @@ it("makes a letter lighter and bolder without changing its height", () => {
     expect(Math.abs(box(weight).top - box(1).top)).toBeLessThan(9);
     expect(Math.abs(box(weight).bottom - box(1).bottom)).toBeLessThan(9);
   }
+});
+
+it("keeps dots, eyes and gaps in every style, also with thin and fat pens", () => {
+  const written = (character: string, width: number) => reink(house[character], { pen: "mono", width });
+  for (const width of [14, 20, 30]) for (const character of "ij!:") expect(contoursOf(written(character, width), 0.62), `light ${character} ${width}`).toBe(contoursOf(house[character]));
+  for (const width of [60, 92, 120]) for (const character of "ei=!?a8") expect(contoursOf(written(character, width), 1.5), `bold ${character} ${width}`).toBe(contoursOf(house[character]));
+  expect(contoursOf(written("%", 92), 1.5)).toBe(5);
+  // And it is still bolder.
+  expect(ink(written("e", 92), 1.5)).toBeGreaterThan(ink(written("e", 92)) * 1.1);
 });
 
 it("does the same to traced letters", () => {

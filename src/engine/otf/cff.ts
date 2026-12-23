@@ -87,7 +87,8 @@ function draw(outline: Outline): Drawing {
   return drawing;
 }
 
-export function cffTable(glyphs: readonly FontGlyph[], names: Names, box: Box): Uint8Array {
+/** A generator, so that a page can do the work in small slices. */
+export function* cffTable(glyphs: readonly FontGlyph[], names: Names, box: Box): Generator<void, Uint8Array> {
   // Which outlines are worth sharing?
   const uses = new Map<Outline, number>();
   for (const glyph of glyphs) for (const { outline } of glyph.pieces) uses.set(outline, (uses.get(outline) ?? 0) + 1);
@@ -100,7 +101,10 @@ export function cffTable(glyphs: readonly FontGlyph[], names: Names, box: Box): 
   }
   const bias = subroutines.length < 1240 ? 107 : subroutines.length < 33900 ? 1131 : 32768;
 
-  const charstrings = glyphs.map(({ pieces, advance }) => {
+  yield;
+  const charstrings: Uint8Array[] = [];
+  for (const [at, { pieces, advance }] of glyphs.entries()) {
+    if (at % 24 === 23) yield;
     const out = new Bytes();
     number(out, advance);
     let x = 0;
@@ -119,8 +123,9 @@ export function cffTable(glyphs: readonly FontGlyph[], names: Names, box: Box): 
       x = end[0] + dx;
       y = end[1] + dy;
     }
-    return out.u8(op.endchar).done();
-  });
+    charstrings.push(out.u8(op.endchar).done());
+  }
+  yield;
 
   // The first 391 strings are the same in every font; ours follow.
   const strings = [names.full, names.family, names.style, ...glyphs.slice(1).map(({ code, form }) => glyphName(code) + (form ? `.alt${form}` : ""))];
@@ -130,6 +135,7 @@ export function cffTable(glyphs: readonly FontGlyph[], names: Names, box: Box): 
   const globalIndex = index([]);
   const charset = new Bytes().u8(2).u16(391 + 3, Math.max(0, glyphs.length - 2)).done();
   const charIndex = index(charstrings);
+  yield;
   const subrIndex = subroutines.length ? index(subroutines) : new Uint8Array(0);
   const priv = new Bytes();
   // Every glyph states its own width: the usual one is 0.

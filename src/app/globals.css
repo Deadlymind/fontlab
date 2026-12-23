@@ -316,6 +316,7 @@ a:hover {
   font-family: var(--hand);
   font-size: 1.75rem;
   line-height: 1;
+  white-space: nowrap;
 }
 .top-name img {
   flex: none;
@@ -381,6 +382,7 @@ a:hover {
   color: var(--ink);
 }
 .top-sheet a {
+  gap: 12px;
   display: flex;
   align-items: center;
   min-height: 58px;
@@ -398,6 +400,10 @@ a:hover {
   .top-menu {
     display: grid;
   }
+  /* The menu has a row for the other design. */
+  .top-tools .ld-design {
+    display: none;
+  }
 }
 @media (max-width: 420px) {
   .top {
@@ -405,6 +411,15 @@ a:hover {
   }
   .top-tools {
     gap: 0;
+  }
+}
+@media (max-width: 345px) {
+  .top-name {
+    gap: 7px;
+    font-size: 1.5rem;
+  }
+  .top-tools > button {
+    width: 40px;
   }
 }
 

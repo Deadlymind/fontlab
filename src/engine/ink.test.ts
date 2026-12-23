@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { edges, withoutDust } from "./edge";
 import { emptyField, fillContours, type Nib, step, sweep } from "./field";
-import { fitLoop } from "./fit";
+import { fitLoop, fitLoops } from "./fit";
 import { type Contour, doubleArea, flatten } from "./vector";
 
 const round = (width: number): Nib => ({ pen: "mono", width, angle: 0 });
@@ -75,6 +75,22 @@ it("fits few curves close to the edge, with points on the outermost places", () 
   expect(right).toBeGreaterThan(572);
   expect(right).toBeLessThan(578);
   expect(contours.flat(2).every(Number.isInteger)).toBe(true);
+});
+
+it("puts a point at each end of a straight side, however long it is", () => {
+  const [bar] = edges(inked(round(80), [-100, 300, 0.5, 600, 300, 0.5]), step).map((loop) => fitLoop(loop));
+  const heights = bar.flatMap((entry) => entry.filter((_, at) => at % 2));
+  expect([Math.min(...heights), Math.max(...heights)]).toEqual([260, 340]);
+  const straight = bar.flatMap((entry, at) => (entry.length === 2 && at ? [Math.abs(entry[0] - (bar[at - 1].at(-2) ?? 0))] : []));
+  expect(straight.filter((length) => length > 690)).toHaveLength(2);
+});
+
+it("keeps a shape with one straight and one round side", () => {
+  const half = Array.from({ length: 61 }, (_, at) => [300 + 100 * Math.cos((at * Math.PI) / 60), 300 + 100 * Math.sin((at * Math.PI) / 60)]).flat();
+  for (let x = 204; x < 400; x += 4) half.push(x, 300);
+  const [moon, ...others] = fitLoops([half, [0, 0, 100, 0, 200, 0]]);
+  expect(others).toEqual([]);
+  expect(areaOf([moon]) / (Math.PI * 5000)).toBeCloseTo(1, 1);
 });
 
 it("keeps the corners of a square", () => {

@@ -17,5 +17,5 @@ export async function openWith(letters: FromHome, href: string): Promise<void> {
 
 /** The draft of the editor. Raise the version when its shape changes. */
 export const draft = { name: "editor", version: 1 } as const;
-/** The font that was open before the current one. */
+/** The fonts that were open before the current one, the newest first. Until December 2026 it held only one, without a list. */
 export const before = "editor-before";

@@ -2,7 +2,8 @@
 import { characters, groups } from "@/engine/characters";
 import { casting, castFor, type Face, setLine } from "@/engine/face";
 import { openType, trueType } from "@/engine/fontfile";
-import { plainName, styles, webFont } from "@/engine/otf/font";
+import { melting } from "@/engine/melt";
+import { styles, webFont } from "@/engine/otf/font";
 import { zipped } from "@/engine/pack";
 import { canvasPainter, type Page, type PaperSize } from "@/engine/paint";
 import { pdfFile } from "@/engine/pdf";
@@ -12,7 +13,7 @@ import { inSlices } from "@/engine/slices";
 import { starter } from "@/engine/starter";
 import { drawWords, pageFont } from "@/hand/words";
 import { locale, plural, t } from "@/i18n";
-import { fileName } from "@/kit";
+import { fileName, picture } from "@/kit";
 import type { Work } from "./work";
 
 export type Made = { readonly blob: Blob; readonly name: string };
@@ -23,8 +24,6 @@ export const weights = { light: 0.62, regular: 1, bold: 1.5 } as const;
 
 /** A font without a name still needs one, in files and in messages. */
 export const titleOf = ({ name }: Pick<Work, "name">): string => name.trim() || t("My Hand");
-/** What font menus will show. Old programs only take plain letters there. */
-export const menuName = (work: Work): string => plainName(titleOf(work)) || "My Hand";
 
 /** Every browser refuses a broken font, so no broken font leaves this page. */
 async function checked(file: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
@@ -32,7 +31,7 @@ async function checked(file: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayB
   return file;
 }
 
-const faceOf = (work: Work, weight = 1, onStep?: () => void): Promise<Face> => inSlices(casting(work.letters, work.spacing, weight), { onStep });
+const faceOf = (work: Work, weight = 1): Promise<Face> => inSlices(casting(work.letters, work.spacing, weight));
 
 /** The paper of the country: Letter in North America and a few places nearby, A4 elsewhere. */
 export function usualPaper(): PaperSize {
@@ -48,16 +47,17 @@ export async function made(format: Format, work: Work, ready: Face | null, onSte
     const all = Object.entries(weights) as [keyof typeof weights, number][];
     for (const [at, [style, weight]] of all.entries()) {
       onStep?.(at, all.length);
-      const face = weight === 1 && ready ? ready : await faceOf(work, weight);
-      files.push({ name: `${menuName(work)} ${styles[style].name}.otf`, bytes: await checked(openType(face, family, styles[style])) });
+      const face = await inSlices(melting(weight === 1 && ready ? ready : await faceOf(work, weight)));
+      files.push({ name: fileName(`${family} ${styles[style].name}`, "otf"), bytes: await checked(openType(face, family, styles[style])) });
     }
     return { blob: new Blob([await zipped(files)], { type: "application/zip" }), name: fileName(family, "zip") };
   }
-  const face = ready ?? (await faceOf(work));
+  const cast = ready ?? (await faceOf(work));
+  if (format === "proof") return { blob: new Blob([await proof(work, cast)], { type: "application/pdf" }), name: fileName(t("{name} proof", { name: family }), "pdf") };
+  const face = await inSlices(melting(cast));
   if (format === "otf") return { blob: new Blob([await checked(openType(face, family))], { type: "font/otf" }), name: fileName(family, "otf") };
   if (format === "ttf") return { blob: new Blob([await checked(trueType(face, family))], { type: "font/ttf" }), name: fileName(family, "ttf") };
-  if (format === "woff") return { blob: new Blob([await checked(await webFont(openType(face, family)))], { type: "font/woff" }), name: fileName(family, "woff") };
-  return { blob: new Blob([await proof(work, face)], { type: "application/pdf" }), name: fileName(t("{name} proof", { name: family }), "pdf") };
+  return { blob: new Blob([await checked(await webFont(openType(face, family)))], { type: "font/woff" }), name: fileName(family, "woff") };
 }
 
 /** What is in a font: characters that somebody drew, and those that come from them. */
@@ -111,9 +111,7 @@ export async function sheetFile(chosen: ReadonlySet<string>, size: PaperSize, fo
   const canvas = document.createElement("canvas");
   // 200 dots per inch.
   paintPage(canvas, page, 200 / 25.4);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("This browser cannot write pictures.");
-  return { blob, name };
+  return { blob: await picture(canvas, "image/png"), name };
 }
 
 export function paintPage(canvas: HTMLCanvasElement, page: Page, scale: number): void {

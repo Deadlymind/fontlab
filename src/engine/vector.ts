@@ -89,6 +89,39 @@ export function boxOfLoops(loops: readonly Loop[]): Box | null {
   return left <= right ? { left, bottom, right, top } : null;
 }
 
+/** The box around curves to the last bit, where `boxOf` measures a polygon. */
+export function exactBox(contours: readonly Contour[]): Box | null {
+  const box = { left: Number.POSITIVE_INFINITY, bottom: Number.POSITIVE_INFINITY, right: Number.NEGATIVE_INFINITY, top: Number.NEGATIVE_INFINITY };
+  const take = (x: number, y: number) => {
+    box.left = Math.min(box.left, x);
+    box.right = Math.max(box.right, x);
+    box.bottom = Math.min(box.bottom, y);
+    box.top = Math.max(box.top, y);
+  };
+  for (const contour of contours) {
+    contour.forEach((entry, index) => {
+      const [x, y] = entry.slice(-2);
+      take(x, y);
+      if (entry.length !== 6) return;
+      const from = contour[index - 1].slice(-2);
+      const place = (t: number) => [0, 1].map((axis) => (1 - t) ** 3 * from[axis] + 3 * (1 - t) ** 2 * t * entry[axis] + 3 * (1 - t) * t * t * entry[2 + axis] + t ** 3 * entry[4 + axis]);
+      for (const axis of [0, 1]) {
+        // Where the curve turns back: its slope is a parabola, and these are the places where that is zero.
+        const [a, b, c] = [entry[axis] - from[axis], entry[2 + axis] - entry[axis], entry[4 + axis] - entry[2 + axis]];
+        const [square, line] = [a - 2 * b + c, 2 * (b - a)];
+        const root = Math.sqrt(Math.max(0, line * line - 4 * square * a));
+        for (const t of Math.abs(square) < 1e-9 ? [-a / line] : [(-line + root) / (2 * square), (-line - root) / (2 * square)]) {
+          if (!(t > 0 && t < 1)) continue;
+          const turn = place(t);
+          if (axis) take(x, turn[1]);
+          else take(turn[0], y);
+        }
+      }
+    });
+  }
+  return box.left <= box.right ? box : null;
+}
+
 export const boxOf = (contours: readonly Contour[]): Box | null => boxOfLoops(contours.map((contour) => flatten(contour, 6)));
 
 const short = (value: number) => String(Math.round(value * 10) / 10);

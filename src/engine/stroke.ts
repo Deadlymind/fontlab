@@ -40,6 +40,8 @@ export function resample(raw: readonly number[], step = spacing): number[] {
   return out;
 }
 
+/** Turns that differ by less than this, in radians, count as equal: the same corner may not come out differently because the letter moved. */
+const alike = 1e-6;
 /** Where the line turns sharply on purpose. Indexes of points, ends included. */
 export function corners(line: readonly number[], reach = 4, sharp = 0.96): number[] {
   const count = line.length / 3;
@@ -60,7 +62,7 @@ export function corners(line: readonly number[], reach = 4, sharp = 0.96): numbe
     let best = true;
     for (let near = -reach; near <= reach && best; near += 1) {
       const other = turn(index + near);
-      best = other < here || (other === here && near >= 0);
+      best = other < here - alike || (other < here + alike && near >= 0);
     }
     if (best) found.push(index);
   }
