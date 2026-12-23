@@ -20,8 +20,8 @@ export function ClearWork() {
       .catch(() => setKept(false));
   }, []);
   const clear = async () => {
-    const values = await Promise.all(names.map((name) => readKey(name)));
-    await removeKeys(names);
+    // Both are asked for at once and answered in this order. Whoever leaves the page at this moment has cleared it all the same.
+    const [values] = await Promise.all([Promise.all(names.map((name) => readKey(name))), removeKeys(names)]);
     remember(false);
     setKept(false);
     toast.success(t("Cleared the saved work"), {

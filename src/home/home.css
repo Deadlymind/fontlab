@@ -724,3 +724,23 @@
     width: 100%;
   }
 }
+
+/* The hand has no Russian letters. The computer's own are wider, so these two sentences are a little smaller. */
+@media (min-width: 701px) {
+  html:is([lang="ru"], [lang="uk"]) .missing-line.missing-wide {
+    font-size: clamp(2.2rem, 5.2vw, 5.2rem);
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+}
+html:is([lang="ru"], [lang="uk"]) .closing h2.hand {
+  font-size: min(6.6vw, 6rem);
+  line-height: 1;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+@media (max-width: 860px) {
+  html:is([lang="ru"], [lang="uk"]) .closing h2.hand {
+    font-size: min(11vw, 6rem);
+  }
+}
