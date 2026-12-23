@@ -300,6 +300,10 @@
 .site-policy h2 {
   margin-bottom: 8px;
 }
+/* The note about the button for the design. */
+.site-policy p + p {
+  margin-top: 10px;
+}
 .site-policy svg,
 .site-answer svg {
   color: var(--accent);
@@ -314,6 +318,13 @@
 :lang(hi) .site-hero h1 {
   line-height: 1.38;
   letter-spacing: normal;
+}
+/* The names of the pages are long in these languages. With the design button beside it, the help button goes without
+   its words a little earlier there. */
+@media (max-width: 1380px) {
+  html:is([lang="ru"], [lang="uk"]) .site-guide span {
+    display: none;
+  }
 }
 @media (max-width: 1100px) {
   .site-top .row {
