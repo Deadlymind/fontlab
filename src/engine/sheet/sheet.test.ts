@@ -146,7 +146,7 @@ it("reads faint pencil, and pens that are nearly as light as the printed lines",
     // The thin lines are hardly two pixels wide in this photo.
     expect(worst(read, thin), colour).toBeLessThan(48);
   }
-}, 60_000);
+});
 
 it("knows a sheet with only some characters, and which boxes are empty", () => {
   const some = new Set("abcxyz");

@@ -193,8 +193,8 @@
   font-variant-numeric: tabular-nums;
 }
 /* Before anything is drawn the wider row is there too, unseen. It must not push the way on into a second line. */
-@media (min-width: 1240px) and (max-width: 1399px) {
-  .missing-tools > div > p {
+@media (min-width: 1240px) {
+  .missing-tools > div > p:not(:lang(en)) {
     max-width: 15rem;
     line-height: 1.3;
   }
