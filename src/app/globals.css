@@ -398,8 +398,19 @@ a:hover {
 .top-sheet a[aria-current="page"] {
   color: var(--pen);
 }
-/* Longer words take their room from the gaps first. */
-@media (max-width: 1180px) {
+/* Longer words take their room from the gaps first, the longest ones already in wide windows. */
+@media (min-width: 881px) and (max-width: 1439px) {
+  .top:is(:lang(ru), :lang(uk), :lang(vi)) {
+    column-gap: 14px;
+  }
+  .top:is(:lang(ru), :lang(uk), :lang(vi)) .top-pages {
+    column-gap: 2px;
+  }
+  .top:is(:lang(ru), :lang(uk), :lang(vi)) .top-pages a {
+    padding-inline: 6px;
+  }
+}
+@media (min-width: 881px) and (max-width: 1240px) {
   .top:not(:lang(en)) {
     column-gap: 14px;
   }
@@ -409,7 +420,9 @@ a:hover {
   .top:not(:lang(en)) .top-pages a {
     padding-inline: 6px;
   }
-  .top:is(:lang(es), :lang(pt), :lang(ru), :lang(uk), :lang(vi)) .top-pages a {
+}
+@media (max-width: 1100px) {
+  .top:not(:lang(en)) .top-pages a {
     font-size: 0.875rem;
   }
 }
@@ -423,8 +436,16 @@ a:hover {
     display: grid;
   }
 }
-/* The longest words need the menu a little earlier. */
-@media (max-width: 1000px) {
+/* Longer words need the menu a little earlier. */
+@media (max-width: 920px) {
+  .top:not(:lang(en)) :is(.top-pages, .top-tools .ld-design) {
+    display: none;
+  }
+  .top:not(:lang(en)) .top-menu {
+    display: grid;
+  }
+}
+@media (max-width: 1023px) {
   .top:is(:lang(ru), :lang(uk), :lang(vi)) :is(.top-pages, .top-tools .ld-design) {
     display: none;
   }
