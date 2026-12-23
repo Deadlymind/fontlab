@@ -137,3 +137,8 @@
   width: min(100%, 56rem);
   overflow: visible;
 }
+
+/* Russian and Ukrainian words are long, and stand in the letters of the device. */
+html:is([lang="ru"], [lang="uk"]) .leaf-row > h2 {
+  font-size: clamp(1.45rem, 2.3vw, 2.2rem);
+}
