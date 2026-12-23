@@ -170,6 +170,8 @@ export default function FontLab() {
   const tab = chars.findIndex((s) => s.includes(current));
   const [cursor, aim] = useState<Point | null>(null);
   function change(family: Family, field = "") {
+    // A finger and the keys draw without a click, and the design button has to know that there is work to lose.
+    window.loadoutOpenWork = true;
     if (!field || group.current !== field)
       remember((b) => [...b.slice(-59), { prior: data, next: family }]);
     else
