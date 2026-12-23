@@ -961,7 +961,7 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
     inset-block-end: 0;
     order: 3;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
     padding-block-end: env(safe-area-inset-bottom);
     border-block-start: 1px solid var(--rule);
     background: var(--sheet);
@@ -972,7 +972,8 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
     border-block: 3px solid transparent;
     border-block-end-width: 0;
     font-size: 0.8125rem;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    hyphens: manual;
   }
   .tabs [aria-pressed="true"] {
     border-block-start-color: var(--pen);
@@ -1024,5 +1025,12 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
 @media (max-width: 350px) {
   .field-bar .icon {
     width: 38px;
+  }
+  .bar {
+    padding-inline: 8px;
+  }
+  .bar-more {
+    padding-inline: 8px 5px;
+    font-size: 0.9375rem;
   }
 }
