@@ -236,6 +236,10 @@
     display: block;
     font-size: min(14.2vw, 5.4rem);
   }
+  /* The tail of the g in "page" stays clear of the h below it. */
+  .missing-narrow.hand:not(:lang(ru), :lang(uk), :lang(ja), :lang(ko), :lang(zh), :lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    line-height: 1.08;
+  }
   /* As if the word had been brought up to the eyes: the gap in the middle, its neighbours cut off. */
   .word {
     /* As large as the button that goes on leaves room for. */

@@ -81,7 +81,7 @@ body:has(.studio) {
   border-block-end: 2px solid var(--guide);
   border-radius: 0;
   background: transparent;
-  font-family: "Working Hand", "House Hand", var(--sans);
+  font-family: "Working Hand", "House Hand", "Loadout Script", var(--sans);
   font-size: 2.125rem;
   text-overflow: ellipsis;
 }
@@ -850,6 +850,15 @@ html[data-returning] .studio[aria-busy="true"] :is(.bar-name, .field-sheet svg, 
     padding-block: 3px;
     padding-inline: 14px 10px;
     gap: 6px;
+  }
+  /* A long word such as "Завантажити" stays in one piece on the smallest phones. */
+  :root:not([lang="en"]) .bar-more {
+    padding-inline: clamp(6px, 3.4vw, 14px) clamp(4px, 2.4vw, 10px);
+    gap: 4px;
+  }
+  :root:not([lang="en"]) .bar-phone {
+    overflow-wrap: normal;
+    hyphens: manual;
   }
   .field {
     order: 1;
