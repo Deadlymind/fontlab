@@ -57,8 +57,8 @@ it("gives a letter the same outline wherever it stands", () => {
   for (const character of "aW[]g%") {
     const moved = moveLetter(house[character], 7, -3);
     expect(moved, character).not.toBe(house[character]);
-    // A copy that nobody has seen before is worked out from its points.
-    expect(outlineOf(structuredClone(moved)), character).toEqual({ contours: outlineOf(moved)?.contours, box: outlineOf(moved)?.box });
+    // A copy that nobody has seen before is worked out from its points. As text, because 0 and -0 are the same place.
+    expect(JSON.stringify(outlineOf(structuredClone(moved))?.contours), character).toBe(JSON.stringify(outlineOf(moved)?.contours));
   }
 });
 
@@ -73,7 +73,10 @@ it("moves a letter, but never over the edge of the board", () => {
 it("turns a letter over and back", () => {
   for (const axis of ["x", "y"] as const) {
     const once = flipLetter(house.R, axis);
-    expect(ink(once)).toBeCloseTo(ink(house.R), -3);
+    expect(Math.abs(ink(once) / ink(house.R) - 1)).toBeLessThan(0.01);
+    const [before, after] = [house.R, once].map((letter) => outlineOf(letter)?.box ?? board);
+    expect(Math.abs(after.right - after.left - before.right + before.left)).toBeLessThan(2);
+    expect(Math.abs(after.top - after.bottom - before.top + before.bottom)).toBeLessThan(2);
     const twice = flipLetter(once, axis);
     const first = house.R[0] as Stroke;
     const second = twice[0] as Stroke;

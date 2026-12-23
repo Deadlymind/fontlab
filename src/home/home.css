@@ -192,6 +192,18 @@
   font-weight: 560;
   font-variant-numeric: tabular-nums;
 }
+/* Before anything is drawn the wider row is there too, unseen. It must not push the way on into a second line. */
+@media (min-width: 1240px) and (max-width: 1399px) {
+  .missing-tools > div > p {
+    max-width: 15rem;
+    line-height: 1.3;
+  }
+}
+@media (min-width: 701px) and (max-width: 1239px) {
+  .missing-tools > div > p {
+    display: none;
+  }
+}
 .missing-go {
   display: flex;
   flex-wrap: wrap;

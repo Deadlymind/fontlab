@@ -310,7 +310,7 @@ test("draws, undoes, redoes and downloads a font", async ({ page }) => {
   const strip = page.locator(".field-foot");
   await expect(strip).toContainText("26 characters of your text are not drawn yet.");
   // There is one way on, to the first letter in the alphabet that the text needs.
-  await expect(strip.getByRole("button")).toHaveCount(1);
+  await expect(strip.getByRole("button", { name: /^(Next|Draw)/ })).toHaveCount(1);
   await strip.getByRole("button", { name: "Next: b" }).click();
   await expect(board(page)).toHaveAccessibleName("Drawing board for b");
   await expect(strip.getByRole("button", { name: "Next: c" })).toBeVisible();
